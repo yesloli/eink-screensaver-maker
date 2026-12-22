@@ -150,6 +150,33 @@ impl Catalog {
         model.to_owned()
     }
 
+    /// 按品牌 + 型号取机型（型号先走 [`Catalog::canonical_model`]）。
+    pub fn device(&self, brand: &str, model: &str) -> Option<&'static Device> {
+        let canonical = self.canonical_model(brand, model);
+        self.devices(brand)?.iter().find(|d| d.model == canonical)
+    }
+
+    /// 默认机型（`default_choice` 对应的设备行）。
+    pub fn default_device(&self) -> Option<&'static Device> {
+        let (brand, model) = self.default_choice();
+        self.devices(&brand)?.iter().find(|d| d.model == model)
+    }
+
+    /// 跨品牌按规范名/别名查找（旧配置没有 `brand` 字段时使用）：返回
+    /// `(品牌, 合并后型号)`；未命中给 `None`。
+    pub fn resolve_model_across_brands(&self, model: &str) -> Option<(String, String)> {
+        if model.is_empty() {
+            return None;
+        }
+        for brand in self.brand_names() {
+            let canonical = self.canonical_model(brand, model);
+            if self.models(brand).iter().any(|m| *m == canonical) {
+                return Some((brand.to_owned(), canonical));
+            }
+        }
+        None
+    }
+
     /// Python `readers_db.default_choice`：优先掌阅 Ocean 3 Plus（落到合并
     /// 行），缺失时退回第一个品牌/第一个机型。
     pub fn default_choice(&self) -> (String, String) {

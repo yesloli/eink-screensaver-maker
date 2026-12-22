@@ -2,11 +2,14 @@
 //!
 //! - N01: skeleton + identity constants.
 //! - N03: device catalogue ([`catalog`] + generated [`catalog_data`]).
+//! - N04: configuration model and persistence ([`config`] + [`config_store`]).
 //!
-//! Format/config/rendering/encoding/export modules land in N04–N09.
+//! Format/rendering/encoding/export modules land in N05–N09.
 
 pub mod catalog;
 pub mod catalog_data;
+pub mod config;
+pub mod config_store;
 
 /// Display name shared by the window title, selftest and CLI output.
 pub const APP_NAME: &str = "墨水屏阅读器屏保制作";
