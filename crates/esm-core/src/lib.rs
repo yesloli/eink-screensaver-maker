@@ -1,7 +1,12 @@
 //! `esm-core` — pure-logic core for 墨水屏阅读器屏保制作 (Rust rewrite v2).
 //!
-//! N01 only defines the crate skeleton and identity constants; format,
-//! catalog, config, rendering, encoding and export modules land in N03–N09.
+//! - N01: skeleton + identity constants.
+//! - N03: device catalogue ([`catalog`] + generated [`catalog_data`]).
+//!
+//! Format/config/rendering/encoding/export modules land in N04–N09.
+
+pub mod catalog;
+pub mod catalog_data;
 
 /// Display name shared by the window title, selftest and CLI output.
 pub const APP_NAME: &str = "墨水屏阅读器屏保制作";
