@@ -3,13 +3,17 @@
 //! - N01: skeleton + identity constants.
 //! - N03: device catalogue ([`catalog`] + generated [`catalog_data`]).
 //! - N04: configuration model and persistence ([`config`] + [`config_store`]).
+//! - N05: decode + EXIF orientation + alpha-on-white ([`decode`]).
+//! - N06: cover crop / Lanczos3 / gray / level points / LUT / preview base
+//!   ([`render`]).
 //!
-//! Format/rendering/encoding/export modules land in N05–N09.
+//! Encoding/export modules land in N07–N09.
 
 pub mod catalog;
 pub mod catalog_data;
 pub mod config;
 pub mod config_store;
+pub mod decode;
 
 /// Display name shared by the window title, selftest and CLI output.
 pub const APP_NAME: &str = "墨水屏阅读器屏保制作";
