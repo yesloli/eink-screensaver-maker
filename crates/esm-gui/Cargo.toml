@@ -1,0 +1,23 @@
+[package]
+name = "esm-gui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Native egui/eframe GUI for 墨水屏阅读器屏保制作"
+
+[lib]
+name = "esm_gui"
+path = "src/lib.rs"
+
+[[bin]]
+name = "esm-gui"
+path = "src/main.rs"
+
+[dependencies]
+esm-core = { path = "../esm-core" }
+eframe.workspace = true
+egui_system_font_provider.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+raw-window-handle.workspace = true

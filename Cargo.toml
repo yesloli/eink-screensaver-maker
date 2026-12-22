@@ -1,0 +1,36 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/esm-core",
+    "crates/esm-gui",
+]
+
+[workspace.package]
+version = "2.0.0"
+edition = "2021"
+license = "MIT"
+rust-version = "1.95"
+
+[workspace.dependencies]
+# N01 lock: exact versions decided in the Rust rewrite plan (§2.1, §2.4).
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+# Image pipeline (N05–N07): formats only, no rayon feature on the `image` crate
+# itself (the project owns the fixed 2-thread pool).
+image = { version = "=0.25.10", default-features = false, features = ["bmp", "gif", "jpeg", "png", "webp", "tiff"] }
+fast_image_resize = "=6.2.0"
+jpeg-encoder = { version = "=0.7.1", features = ["simd"] }
+rayon = "1"
+# GUI (N11+): exact-pin egui/eframe 0.38.1 (MIT OR Apache-2.0).
+eframe = "=0.38.1"
+egui_system_font_provider = "=0.38.1"
+rfd = "=0.18.0"
+raw-window-handle = "=0.6.2"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+# Keep unwinding (no panic = "abort") so a single failed image never takes
+# down the batch.
+strip = "symbols"

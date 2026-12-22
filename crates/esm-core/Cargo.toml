@@ -1,0 +1,13 @@
+[package]
+name = "esm-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Pure-logic core library for 墨水屏阅读器屏保制作 (Rust rewrite)"
+
+[lib]
+name = "esm_core"
+path = "src/lib.rs"
+
+[dependencies]

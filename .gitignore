@@ -1,3 +1,7 @@
+# Rust build output (v2)
+/target/
+**/*.rs.bk
+
 # Python
 __pycache__/
 *.py[cod]
