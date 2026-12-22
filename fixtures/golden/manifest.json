@@ -1,0 +1,64 @@
+{
+  "golden": [
+    {
+      "name": "g1_card_portrait_gray",
+      "source": "card.png",
+      "out": "g1_card_portrait_gray.png",
+      "ow": 758,
+      "oh": 1024,
+      "zoom": 1.0,
+      "tx": -303.666667,
+      "ty": 0.0,
+      "expand": 40,
+      "tone": true,
+      "gray": true,
+      "lo": 23,
+      "hi": 231
+    },
+    {
+      "name": "g2_card_landscape_color",
+      "source": "card.png",
+      "out": "g2_card_landscape_color.png",
+      "ow": 1072,
+      "oh": 1448,
+      "zoom": 1.5,
+      "tx": -949.5,
+      "ty": -340.75,
+      "expand": 100,
+      "tone": false,
+      "gray": false,
+      "lo": 23,
+      "hi": 231
+    },
+    {
+      "name": "g3_photo_portrait_plain",
+      "source": "photo.png",
+      "out": "g3_photo_portrait_plain.png",
+      "ow": 1440,
+      "oh": 1920,
+      "zoom": 1.0,
+      "tx": -720.0,
+      "ty": 0.0,
+      "expand": 0,
+      "tone": false,
+      "gray": true,
+      "lo": 46,
+      "hi": 183
+    },
+    {
+      "name": "g4_alpha_portrait_gray",
+      "source": "alpha.png",
+      "out": "g4_alpha_portrait_gray.png",
+      "ow": 758,
+      "oh": 1024,
+      "zoom": 1.0,
+      "tx": -303.666667,
+      "ty": 0.0,
+      "expand": 40,
+      "tone": true,
+      "gray": true,
+      "lo": 127,
+      "hi": 255
+    }
+  ]
+}

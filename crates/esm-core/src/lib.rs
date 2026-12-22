@@ -14,6 +14,7 @@ pub mod catalog_data;
 pub mod config;
 pub mod config_store;
 pub mod decode;
+pub mod render;
 
 /// Display name shared by the window title, selftest and CLI output.
 pub const APP_NAME: &str = "墨水屏阅读器屏保制作";
