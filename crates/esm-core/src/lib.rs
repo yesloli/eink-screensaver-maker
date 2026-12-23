@@ -6,14 +6,16 @@
 //! - N05: decode + EXIF orientation + alpha-on-white ([`decode`]).
 //! - N06: cover crop / Lanczos3 / gray / level points / LUT / preview base
 //!   ([`render`]).
+//! - N07: PNG/JPEG encoding, naming, batch dedupe and atomic writes ([`encode`]).
 //!
-//! Encoding/export modules land in N07–N09.
+//! Export scheduling / selftest modules land in N08–N09.
 
 pub mod catalog;
 pub mod catalog_data;
 pub mod config;
 pub mod config_store;
 pub mod decode;
+pub mod encode;
 pub mod render;
 
 /// Display name shared by the window title, selftest and CLI output.
