@@ -1,0 +1,87 @@
+{
+  "node": "N18",
+  "version": "2.0.0",
+  "artifact": "eink-screensaver-maker-2.0.0-win64.exe",
+  "artifact_path": "D:\\#D盘workbuddy\\EinkScreensaverMakerRust\\dist\\eink-screensaver-maker-2.0.0-win64.exe",
+  "size_bytes": 17583616,
+  "sha256": "284ab602d3356b2bfad1be38bd97b987ccc6753717dd04e78afa20ecb97ebcb2",
+  "built_at": "2026-12-24 00:39:52",
+  "build_seconds": 454.2,
+  "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "cargo_command": "build --release -p esm-gui --bin esm-gui -j 2",
+  "rustflags": "-C target-feature=+crt-static --remap-path-prefix=D:\\#D盘workbuddy\\EinkScreensaverMakerRust=repo --remap-path-prefix=C:\\Users\\yeslo=user",
+  "verify": {
+    "exe": "D:\\#D盘workbuddy\\EinkScreensaverMakerRust\\dist\\eink-screensaver-maker-2.0.0-win64.exe",
+    "size_bytes": 17583616,
+    "sha256": "284ab602d3356b2bfad1be38bd97b987ccc6753717dd04e78afa20ecb97ebcb2",
+    "version": "2.0.0",
+    "imports": [
+      "shlwapi.dll",
+      "kernel32.dll",
+      "oleaut32.dll",
+      "user32.dll",
+      "gdi32.dll",
+      "ole32.dll",
+      "dwmapi.dll",
+      "combase.dll",
+      "shell32.dll",
+      "ntdll.dll",
+      "api-ms-win-core-synch-l1-2-0.dll",
+      "uiautomationcore.dll",
+      "advapi32.dll",
+      "dwrite.dll",
+      "opengl32.dll",
+      "dxgi.dll",
+      "setupapi.dll",
+      "api-ms-win-core-winrt-error-l1-1-0.dll",
+      "bcryptprimitives.dll",
+      "KERNEL32.dll",
+      "USER32.dll",
+      "imm32.dll",
+      "uxtheme.dll"
+    ],
+    "version_info": {
+      "CompanyName": "EinkScreensaverMakerRust",
+      "FileDescription": "墨水屏阅读器屏保制作（原生界面）",
+      "FileVersion": "2.0.0",
+      "InternalName": "esm-gui",
+      "OriginalFilename": "esm-gui.exe",
+      "ProductName": "墨水屏阅读器屏保制作",
+      "ProductVersion": "2.0.0"
+    },
+    "icon_count": 1,
+    "checks": [
+      {
+        "name": "--version",
+        "ok": true,
+        "detail": "rc=0 out='esm-gui 2.0.0（墨水屏阅读器屏保制作）'"
+      },
+      {
+        "name": "--selftest (empty dir)",
+        "ok": true,
+        "detail": "rc=0 PASS=57 report_bytes=4140"
+      },
+      {
+        "name": "empty-dir footprint",
+        "ok": true,
+        "detail": "files=['esm-gui.exe', 'report.txt']"
+      },
+      {
+        "name": "static CRT (imports)",
+        "ok": true,
+        "detail": "dlls=23 forbidden=[]"
+      },
+      {
+        "name": "version resource",
+        "ok": true,
+        "detail": "FileVersion=2.0.0 ProductVersion=2.0.0 ProductName=墨水屏阅读器屏保制作 OriginalFilename=esm-gui.exe"
+      },
+      {
+        "name": "embedded icon",
+        "ok": true,
+        "detail": "icons=1"
+      }
+    ],
+    "ok": true
+  }
+}
