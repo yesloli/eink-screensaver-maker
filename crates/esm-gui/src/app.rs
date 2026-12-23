@@ -6,7 +6,7 @@
 //! headless tests can drive clicks and assert bounds without a window.
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::Instant;
 
@@ -214,13 +214,28 @@ impl EsmApp {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
         let catalog = Catalog::builtin();
         let path = config_store::config_path();
-        let config = config_store::load_or_migrate(&path, &config_store::legacy_candidates())
-            .map(|r| r.config)
-            .unwrap_or_default();
+        let (path, config) = Self::load_startup(&path, &config_store::legacy_candidates());
         let _ = crate::fonts::install(&cc.egui_ctx, false);
         let app = Self::new_headless(path, catalog, config);
         theme::apply_theme(&cc.egui_ctx, app.theme);
         app
+    }
+
+    /// Load config from `current`, migrating an old-format / legacy-location
+    /// file on first run (N16 closure of the N04 migration loop).
+    pub fn load_startup(current: &Path, legacy: &[PathBuf]) -> (PathBuf, Config) {
+        let config = config_store::load_or_migrate(current, legacy)
+            .map(|r| r.config)
+            .unwrap_or_default();
+        (current.to_path_buf(), config)
+    }
+
+    /// Initial window size from saved `geometry` (clamped to the minimum).
+    pub fn startup_geometry(cfg: &Config) -> (f32, f32) {
+        let (w, h) = esm_core::config::parse_geometry(&cfg.geometry).unwrap_or((1280, 860));
+        let w = w.max(esm_core::config::MIN_WIN_W);
+        let h = h.max(esm_core::config::MIN_WIN_H);
+        (w as f32, h as f32)
     }
 
     /// Headless/test constructor: explicit config path + config, no disk I/O.
@@ -3230,6 +3245,13 @@ fn keys_text() -> String {
         "「构图套用全部」把当前这张的构图中心与缩放复制给所有图，适合同一个系列批量出图。",
     ]
     .join("\n")
+}
+
+impl Drop for EsmApp {
+    fn drop(&mut self) {
+        // Flush a pending debounced window-geometry write on exit.
+        self.flush_pending_config();
+    }
 }
 
 impl eframe::App for EsmApp {

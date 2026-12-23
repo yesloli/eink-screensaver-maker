@@ -114,8 +114,13 @@ fn base_viewport(title: &str) -> eframe::egui::ViewportBuilder {
 }
 
 fn run_app(paths: Vec<std::path::PathBuf>) -> ExitCode {
+    // Restore the saved window geometry before opening the viewport (N16).
+    let cfg_path = esm_core::config_store::config_path();
+    let (_path, cfg) =
+        EsmApp::load_startup(&cfg_path, &esm_core::config_store::legacy_candidates());
+    let (w, h) = EsmApp::startup_geometry(&cfg);
     let options = eframe::NativeOptions {
-        viewport: base_viewport(esm_core::APP_NAME),
+        viewport: base_viewport(esm_core::APP_NAME).with_inner_size([w, h]),
         ..Default::default()
     };
     finish(eframe::run_native(
