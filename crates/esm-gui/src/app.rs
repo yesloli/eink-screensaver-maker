@@ -15,13 +15,13 @@ use eframe::egui::{
 };
 
 use esm_core::catalog::{Catalog, Device};
-use esm_core::config::{self, Config};
+use esm_core::config::{self, Config, ORIENT_LANDSCAPE, ORIENT_PORTRAIT};
 use esm_core::config_store;
 use esm_core::render::{build_lut, render_from_rgb, RenderParams, RenderedImage};
 
 use crate::model::{self, GalleryItem, InsertOutcome};
 use crate::theme::{self, ThemeMode, Tokens};
-use crate::widgets::{self, HitMap, Icon, PillKind, PillSpec, Tone};
+use crate::widgets::{self, HitMap, Icon, PillKind, PillSpec, SegTone, Tone};
 
 // ---------- layout constants (logical px) ----------
 
@@ -132,6 +132,8 @@ pub struct EsmApp {
     /// Device dropdown popup state.
     pub dd_open: bool,
     pub dd_scroll: f32,
+    /// Current device search filter text (kept while the popup is open).
+    pub dd_search: String,
     /// Previous-frame union rect of trigger + popup (click-outside detection).
     #[allow(dead_code)] // wired in N14
     dd_rect_prev: Rect,
@@ -198,6 +200,7 @@ impl EsmApp {
             drawer_scroll: 0.0,
             dd_open: false,
             dd_scroll: 0.0,
+            dd_search: String::new(),
             dd_rect_prev: Rect::NOTHING,
             edit: None,
             custom_text,
@@ -296,10 +299,34 @@ impl EsmApp {
             }
         }
         self.handle_dropped_files(ctx);
+        self.handle_dropdown_outside(ctx);
         self.handle_edit_events(ctx);
         self.handle_shortcuts(ctx);
         self.handle_canvas_drag(ctx);
         self.handle_canvas_wheel(ctx);
+    }
+
+    fn handle_dropdown_outside(&mut self, ctx: &egui::Context) {
+        if !self.dd_open || !ctx.input(|i| i.pointer.any_pressed()) {
+            return;
+        }
+        let Some(pos) = ctx.input(|i| i.pointer.interact_pos()) else {
+            return;
+        };
+        if self.dd_rect_prev.width() > 0.0 && !self.dd_rect_prev.contains(pos) {
+            self.dd_open = false;
+            self.dd_scroll = 0.0;
+            self.dd_search.clear();
+            if matches!(
+                &self.edit,
+                Some(TextEditState {
+                    target: EditTarget::DeviceSearch,
+                    ..
+                })
+            ) {
+                self.edit = None;
+            }
+        }
     }
 
     fn handle_dropped_files(&mut self, ctx: &egui::Context) {
@@ -509,6 +536,7 @@ impl EsmApp {
                 self.custom_text = format!("{w}x{h}");
                 self.custom_warn = None;
                 self.after_size_change(old);
+                self.persist_config();
                 true
             }
             None => {
@@ -756,10 +784,209 @@ impl EsmApp {
         self.ensure_strip_visible();
     }
 
-    fn handle_edit_events(&mut self, _ctx: &egui::Context) {
-        // Filled in by N14 (inline editors); no-op for N11–N13.
+    fn handle_edit_events(&mut self, ctx: &egui::Context) {
+        let Some(mut edit) = self.edit.clone() else {
+            return;
+        };
+        let mut commit = false;
+        let mut cancel = false;
+        for ev in ctx.input(|i| i.events.clone()) {
+            match ev {
+                egui::Event::Text(t) => {
+                    for ch in t.chars() {
+                        match edit.target {
+                            EditTarget::CustomSize => {
+                                if (ch.is_ascii_digit()
+                                    || matches!(ch, 'x' | 'X' | '×' | '*' | ' '))
+                                    && edit.buf.len() < 16
+                                {
+                                    edit.buf.push(ch);
+                                }
+                            }
+                            EditTarget::DeviceSearch => {
+                                if !ch.is_control() && edit.buf.chars().count() < 40 {
+                                    edit.buf.push(ch);
+                                }
+                            }
+                        }
+                    }
+                }
+                egui::Event::Key {
+                    key: egui::Key::Backspace,
+                    pressed: true,
+                    ..
+                } => {
+                    edit.buf.pop();
+                }
+                egui::Event::Key {
+                    key: egui::Key::Enter,
+                    pressed: true,
+                    ..
+                } => commit = true,
+                egui::Event::Key {
+                    key: egui::Key::Escape,
+                    pressed: true,
+                    ..
+                } => cancel = true,
+                _ => {}
+            }
+        }
+        if cancel {
+            match edit.target {
+                EditTarget::DeviceSearch => {
+                    self.dd_open = false;
+                    self.dd_scroll = 0.0;
+                    self.dd_search.clear();
+                }
+                EditTarget::CustomSize => {
+                    let cur = self
+                        .config
+                        .custom
+                        .map(|(w, h)| format!("{w}x{h}"))
+                        .unwrap_or_default();
+                    self.custom_text = cur;
+                }
+            }
+            self.edit = None;
+            return;
+        }
+        if edit.target == EditTarget::CustomSize {
+            self.custom_text = edit.buf.clone();
+        } else {
+            self.dd_search = edit.buf.clone();
+        }
+        if !commit {
+            let pressed = ctx.input(|i| i.pointer.any_pressed());
+            if pressed {
+                let pos = ctx.input(|i| i.pointer.interact_pos());
+                let id = match edit.target {
+                    EditTarget::DeviceSearch => "dd.search",
+                    EditTarget::CustomSize => "custom.input",
+                };
+                let inside = pos
+                    .zip(self.hits.rect(id))
+                    .map(|(p, r)| r.expand(3.0).contains(p))
+                    .unwrap_or(false);
+                let apply_clicked = edit.target == EditTarget::CustomSize
+                    && pos
+                        .zip(self.hits.rect("custom.apply"))
+                        .map(|(p, r)| r.expand(3.0).contains(p))
+                        .unwrap_or(false);
+                if !inside && !apply_clicked {
+                    commit = true;
+                }
+            }
+        }
+        if commit {
+            match edit.target {
+                EditTarget::DeviceSearch => {
+                    self.dd_search = edit.buf.clone();
+                    self.edit = None;
+                }
+                EditTarget::CustomSize => {
+                    let txt = edit.buf.clone();
+                    let pressed = ctx.input(|i| i.pointer.any_pressed());
+                    if self.apply_custom_size_text(&txt) {
+                        self.edit = None;
+                    } else if pressed {
+                        // Blur with invalid text: keep the warning, revert display.
+                        let cur = self
+                            .config
+                            .custom
+                            .map(|(w, h)| format!("{w}x{h}"))
+                            .unwrap_or_default();
+                        self.custom_text = cur;
+                        self.edit = None;
+                    } else {
+                        // Enter on invalid input: stay editing so it can be fixed.
+                        self.edit = Some(edit);
+                    }
+                }
+            }
+            return;
+        }
+        self.edit = Some(edit);
     }
 
+    // ---------- config mutation + persistence (N14) ----------
+
+    pub fn persist_config(&self) {
+        if self.config_path.as_os_str().is_empty() {
+            return;
+        }
+        let _ = config_store::save_config(&self.config_path, &self.config);
+    }
+
+    pub fn select_device(&mut self, brand: &str, model: &str) {
+        let old = self.out_size();
+        self.config.brand = brand.to_owned();
+        self.config.model = self.catalog.canonical_model(brand, model);
+        self.config.custom = None;
+        self.custom_text.clear();
+        self.custom_warn = None;
+        if matches!(
+            &self.edit,
+            Some(TextEditState {
+                target: EditTarget::CustomSize,
+                ..
+            })
+        ) {
+            self.edit = None;
+        }
+        self.after_size_change(old);
+        self.dd_open = false;
+        self.dd_scroll = 0.0;
+        self.dd_search.clear();
+        if matches!(
+            &self.edit,
+            Some(TextEditState {
+                target: EditTarget::DeviceSearch,
+                ..
+            })
+        ) {
+            self.edit = None;
+        }
+        self.persist_config();
+    }
+
+    pub fn set_orient(&mut self, orient: &str) {
+        if self.config.custom.is_some() {
+            return;
+        }
+        if orient != ORIENT_PORTRAIT && orient != ORIENT_LANDSCAPE {
+            return;
+        }
+        if self.config.orient == orient {
+            return;
+        }
+        let old = self.out_size();
+        self.config.orient = orient.to_owned();
+        self.after_size_change(old);
+        self.persist_config();
+    }
+
+    pub fn on_pick_out_dir(&mut self) {
+        let dir = match &mut self.pick_folder {
+            Some(f) => f(),
+            None => rfd::FileDialog::new().pick_folder(),
+        };
+        if let Some(d) = dir {
+            self.config.out_dir = d.to_string_lossy().into_owned();
+            self.persist_config();
+        }
+    }
+
+    pub fn set_format(&mut self, fmt: &str) {
+        let next = if fmt == config::FORMAT_JPG {
+            config::FORMAT_JPG
+        } else {
+            config::FORMAT_PNG
+        };
+        if self.config.fmt != next {
+            self.config.fmt = next.to_owned();
+            self.persist_config();
+        }
+    }
     pub fn ensure_cur_base(&mut self) -> Result<(), String> {
         let Some(i) = self.cur else { return Ok(()) };
         let mut loaded = false;
@@ -1381,54 +1608,269 @@ impl EsmApp {
     fn draw_card_device(&mut self, ui: &Ui, painter: &egui::Painter, t: &Tokens, rect: Rect) {
         let inner = Self::card_frame(painter, t, rect, "设备", Icon::Book);
         let (ow, oh) = self.out_size();
-        let device_line = match self.catalog.device(&self.config.brand, &self.config.model) {
+        let inner_w = inner.width();
+
+        // Row A: device dropdown trigger.
+        let trigger_rect = Rect::from_min_size(inner.min, Vec2::new(inner_w, 36.0));
+        let trigger_text = match self.catalog.device(&self.config.brand, &self.config.model) {
             Some(d) if self.config.custom.is_none() => {
                 format!("{} / {}", self.config.brand, d.model)
             }
-            _ => "自定义尺寸".to_owned(),
+            _ => format!("{} / {}（自定义）", self.config.brand, self.config.model),
         };
-        painter.text(
-            Pos2::new(inner.min.x, inner.min.y + 6.0),
-            Align2::LEFT_CENTER,
-            widgets::fit_text(ui.ctx(), &device_line, 12.5, inner.width()),
-            widgets::font(12.5),
-            t.text_secondary,
+        let resp = widgets::dropdown_trigger(
+            ui,
+            painter,
+            t,
+            &mut self.hits,
+            "dd.device",
+            trigger_rect,
+            &trigger_text,
+            Some("选择墨水屏机型（可搜索品牌 / 型号 / 分辨率）"),
+            true,
+            self.dd_open,
         );
+        if resp.clicked() {
+            self.dd_open = !self.dd_open;
+            self.dd_scroll = 0.0;
+            self.dd_search.clear();
+            if self.dd_open {
+                self.edit = Some(TextEditState {
+                    target: EditTarget::DeviceSearch,
+                    buf: String::new(),
+                });
+            } else if matches!(
+                &self.edit,
+                Some(TextEditState {
+                    target: EditTarget::DeviceSearch,
+                    ..
+                })
+            ) {
+                self.edit = None;
+            }
+        }
+
+        // Row B: size summary (left) + orientation segmented (right).
+        let size_y = trigger_rect.max.y + 10.0;
         painter.text(
-            Pos2::new(inner.min.x, inner.min.y + 34.0),
+            Pos2::new(inner.min.x, size_y + 10.0),
             Align2::LEFT_CENTER,
             format!("{ow} × {oh}"),
-            widgets::bold(22.0),
+            widgets::bold(21.0),
             t.accent,
         );
-        if self.config.custom.is_none() {
-            if let Some(d) = self.catalog.device(&self.config.brand, &self.config.model) {
-                let sub = format!(
-                    "{:.1} 寸 · {} PPI · 比例 {:.3} : 1",
-                    d.inch,
-                    d.ppi,
-                    ow as f64 / oh.max(1) as f64
-                );
-                painter.text(
-                    Pos2::new(inner.min.x, inner.min.y + 62.0),
-                    Align2::LEFT_CENTER,
-                    widgets::fit_text(ui.ctx(), &sub, 11.5, inner.width()),
-                    widgets::font(11.5),
-                    t.text_muted,
-                );
-            }
+        let sub = match (
+            self.catalog.device(&self.config.brand, &self.config.model),
+            self.config.custom,
+        ) {
+            (Some(d), None) => format!(
+                "{} · {:.1} 寸 · {} PPI · 比例 {:.3} : 1",
+                if d.certain {
+                    "参数可靠"
+                } else {
+                    "推算参数"
+                },
+                d.inch,
+                d.ppi,
+                ow as f64 / oh.max(1) as f64
+            ),
+            (Some(d), Some(_)) => format!(
+                "自定义 · 原机型 {}×{} · 比例 {:.3} : 1",
+                d.w,
+                d.h,
+                ow as f64 / oh.max(1) as f64
+            ),
+            (None, _) => format!("比例 {:.3} : 1", ow as f64 / oh.max(1) as f64),
+        };
+        painter.text(
+            Pos2::new(inner.min.x, size_y + 30.0),
+            Align2::LEFT_CENTER,
+            widgets::fit_text(ui.ctx(), &sub, 10.8, inner_w),
+            widgets::font(10.8),
+            t.text_muted,
+        );
+        let seg_w = 116.0_f32;
+        let seg_rect = Rect::from_min_size(
+            Pos2::new(inner.max.x - seg_w, size_y + 2.0),
+            Vec2::new(seg_w, 30.0),
+        );
+        let orient_idx = if self.config.orient == ORIENT_LANDSCAPE {
+            1
         } else {
-            painter.text(
-                Pos2::new(inner.min.x, inner.min.y + 62.0),
-                Align2::LEFT_CENTER,
-                format!("比例 {:.3} : 1", ow as f64 / oh.max(1) as f64),
-                widgets::font(11.5),
-                t.text_muted,
+            0
+        };
+        let seg_enabled = self.config.custom.is_none();
+        if let Some(i) = widgets::segmented(
+            ui,
+            painter,
+            t,
+            &mut self.hits,
+            "orient",
+            seg_rect,
+            &[("portrait", "竖屏"), ("landscape", "横屏")],
+            orient_idx,
+            seg_enabled,
+            SegTone::Subtle,
+        ) {
+            let o = if i == 0 {
+                ORIENT_PORTRAIT
+            } else {
+                ORIENT_LANDSCAPE
+            };
+            self.set_orient(o);
+        }
+
+        // Row C: custom size input + apply.
+        let custom_y = size_y + 50.0;
+        painter.text(
+            Pos2::new(inner.min.x, custom_y + 15.0),
+            Align2::LEFT_CENTER,
+            "自定义",
+            widgets::font(11.5),
+            t.text_muted,
+        );
+        let input_rect = Rect::from_min_size(
+            Pos2::new(inner.min.x + 44.0, custom_y),
+            Vec2::new(inner_w - 44.0 - 58.0, 30.0),
+        );
+        let editing_custom = matches!(
+            &self.edit,
+            Some(TextEditState {
+                target: EditTarget::CustomSize,
+                ..
+            })
+        );
+        let in_resp = widgets::hit(
+            ui,
+            "custom.input",
+            input_rect,
+            &mut self.hits,
+            "自定义尺寸（宽x高）",
+            Some("格式：宽x高，如 1264x1680（100–8000）"),
+            true,
+        );
+        if in_resp.clicked() && !editing_custom {
+            let buf = if let Some((w, h)) = self.config.custom {
+                format!("{w}x{h}")
+            } else {
+                self.custom_text.clone()
+            };
+            self.edit = Some(TextEditState {
+                target: EditTarget::CustomSize,
+                buf,
+            });
+        }
+        let editing_custom = matches!(
+            &self.edit,
+            Some(TextEditState {
+                target: EditTarget::CustomSize,
+                ..
+            })
+        );
+        let input_border = if editing_custom {
+            Stroke::new(1.4, t.accent)
+        } else if in_resp.hovered() {
+            Stroke::new(1.0, t.accent)
+        } else {
+            Stroke::new(1.0, t.input_stroke)
+        };
+        painter.rect_filled(input_rect, t.input(), t.input_fill);
+        painter.rect_stroke(input_rect, t.input(), input_border, StrokeKind::Inside);
+        let shown_custom = if editing_custom {
+            self.edit
+                .as_ref()
+                .map(|e| e.buf.clone())
+                .unwrap_or_default()
+        } else if let Some((w, h)) = self.config.custom {
+            format!("{w}x{h}")
+        } else {
+            self.custom_text.clone()
+        };
+        let (text_show, text_col) = if shown_custom.is_empty() {
+            ("宽x高".to_owned(), t.text_muted)
+        } else {
+            (shown_custom, t.text_primary)
+        };
+        let tx0 = input_rect.min.x + 10.0;
+        painter.text(
+            Pos2::new(tx0, input_rect.center().y),
+            Align2::LEFT_CENTER,
+            widgets::fit_text(ui.ctx(), &text_show, 12.0, input_rect.width() - 20.0),
+            widgets::font(12.0),
+            text_col,
+        );
+        if editing_custom {
+            let buf = self.edit.as_ref().map(|e| e.buf.as_str()).unwrap_or("");
+            let caret_x =
+                (tx0 + widgets::text_width(ui.ctx(), buf, 12.0) + 1.5).min(input_rect.max.x - 6.0);
+            painter.line_segment(
+                [
+                    Pos2::new(caret_x, input_rect.center().y - 8.0),
+                    Pos2::new(caret_x, input_rect.center().y + 8.0),
+                ],
+                Stroke::new(1.5, t.accent),
             );
         }
-        // N14 draws the interactive controls here.
-    }
+        let apply_rect = Rect::from_min_size(
+            Pos2::new(input_rect.max.x + 6.0, custom_y),
+            Vec2::new(52.0, 30.0),
+        );
+        if widgets::pill_button(
+            ui,
+            painter,
+            t,
+            &mut self.hits,
+            apply_rect,
+            PillSpec {
+                id: "custom.apply",
+                label: "应用",
+                kind: PillKind::Ghost,
+                enabled: true,
+                tooltip: Some("应用自定义输出尺寸（优先于机型与方向）"),
+            },
+        ) {
+            let txt = match &self.edit {
+                Some(TextEditState {
+                    target: EditTarget::CustomSize,
+                    buf,
+                }) => buf.clone(),
+                _ => self.custom_text.clone(),
+            };
+            if self.apply_custom_size_text(&txt) {
+                self.edit = None;
+            }
+        }
 
+        // Row D: note / warning line.
+        let note_y = custom_y + 44.0;
+        let line = if let Some(warn) = self.low_res_hint() {
+            Some((warn, widgets::tone_fg(t, Tone::Warning)))
+        } else if self.config.custom.is_none() {
+            self.selected_device()
+                .filter(|d| !d.note.is_empty())
+                .map(|d| {
+                    let text = if d.certain {
+                        d.note.to_owned()
+                    } else {
+                        format!("推算 · {}", d.note)
+                    };
+                    (text, t.text_muted)
+                })
+        } else {
+            None
+        };
+        if let Some((text, color)) = line {
+            if note_y + 10.0 <= inner.max.y + 4.0 {
+                painter.text(
+                    Pos2::new(inner.min.x, note_y),
+                    Align2::LEFT_CENTER,
+                    widgets::fit_text(ui.ctx(), &text, 10.5, inner_w),
+                    widgets::font(10.5),
+                    color,
+                );
+            }
+        }
+    }
     fn draw_card_crop(&mut self, ui: &Ui, painter: &egui::Painter, t: &Tokens, rect: Rect) {
         let inner = Self::card_frame(painter, t, rect, "构图", Icon::CircleTarget);
         let has_item = self.cur.is_some();
@@ -1568,30 +2010,226 @@ impl EsmApp {
     }
     fn draw_card_output(&mut self, ui: &Ui, painter: &egui::Painter, t: &Tokens, rect: Rect) {
         let inner = Self::card_frame(painter, t, rect, "灰度与输出", Icon::Sliders);
-        let fmt = if self.config.fmt == config::FORMAT_JPG {
-            "JPG"
-        } else {
-            "PNG"
-        };
-        let line = format!(
-            "{} · 扩展黑白点 {} · 灰度 {} · 提对比 {}",
-            fmt,
-            self.config.expand,
-            if self.config.gray { "开" } else { "关" },
-            if self.config.tone { "开" } else { "关" }
-        );
+        let inner_w = inner.width();
+
+        // Row 1: 扩展黑白点 slider.
+        let row1 = Rect::from_min_size(inner.min, Vec2::new(inner_w, 26.0));
         painter.text(
-            Pos2::new(inner.min.x, inner.min.y + 8.0),
+            Pos2::new(row1.min.x, row1.center().y),
             Align2::LEFT_CENTER,
-            widgets::fit_text(ui.ctx(), &line, 11.5, inner.width()),
+            "扩展黑白点",
+            widgets::font(11.5),
+            t.text_muted,
+        );
+        let slider_rect = Rect::from_min_size(
+            Pos2::new(row1.min.x + 66.0, row1.min.y),
+            Vec2::new((inner_w - 66.0 - 34.0).max(60.0), 26.0),
+        );
+        if let Some(v) = widgets::slider(
+            ui,
+            painter,
+            t,
+            &mut self.hits,
+            "out.expand_slider",
+            slider_rect,
+            self.config.expand,
+            0,
+            100,
+            true,
+            Some("把每张图自己的黑白点按强度拉到 0–255（0 = 不动，100 = 拉满）"),
+        ) {
+            let v = v.clamp(0, 100);
+            if v != self.config.expand {
+                self.config.expand = v;
+                self.persist_config();
+            }
+        }
+        painter.text(
+            Pos2::new(row1.max.x, row1.center().y),
+            Align2::RIGHT_CENTER,
+            format!("{}", self.config.expand),
+            widgets::font(11.5),
+            t.text_primary,
+        );
+
+        // Row 2: two switches.
+        let row2 = Rect::from_min_size(
+            Pos2::new(inner.min.x, row1.max.y + 6.0),
+            Vec2::new(inner_w, 30.0),
+        );
+        let label1 = "转 8 位灰度";
+        painter.text(
+            Pos2::new(row2.min.x, row2.center().y),
+            Align2::LEFT_CENTER,
+            label1,
             widgets::font(11.5),
             t.text_secondary,
         );
-        // N14 draws the interactive controls here.
+        let sw_w = 40.0;
+        let sw_h = 24.0;
+        let lw1 = widgets::text_width(ui.ctx(), label1, 11.5);
+        let sw1 = Rect::from_center_size(
+            Pos2::new(row2.min.x + lw1 + 8.0 + sw_w / 2.0, row2.center().y),
+            Vec2::new(sw_w, sw_h),
+        );
+        if widgets::switch(
+            ui,
+            painter,
+            t,
+            &mut self.hits,
+            "out.gray",
+            sw1,
+            self.config.gray,
+            true,
+            Some("开 = 输出 8 位灰度（墨水屏默认）；关 = 输出彩色"),
+        ) {
+            self.config.gray = !self.config.gray;
+            self.persist_config();
+        }
+        let half_x = row2.min.x + inner_w * 0.52;
+        let label2 = "轻微提对比";
+        painter.text(
+            Pos2::new(half_x, row2.center().y),
+            Align2::LEFT_CENTER,
+            label2,
+            widgets::font(11.5),
+            t.text_secondary,
+        );
+        let lw2 = widgets::text_width(ui.ctx(), label2, 11.5);
+        let sw2 = Rect::from_center_size(
+            Pos2::new(half_x + lw2 + 8.0 + sw_w / 2.0, row2.center().y),
+            Vec2::new(sw_w, sw_h),
+        );
+        if widgets::switch(
+            ui,
+            painter,
+            t,
+            &mut self.hits,
+            "out.tone",
+            sw2,
+            self.config.tone,
+            true,
+            Some("tone LUT：轻微提对比（gamma 0.96、对比 1.06、亮度 +0.01）"),
+        ) {
+            self.config.tone = !self.config.tone;
+            self.persist_config();
+        }
+
+        // Row 3: 格式 segmented + output directory picker.
+        let row3 = Rect::from_min_size(
+            Pos2::new(inner.min.x, row2.max.y + 6.0),
+            Vec2::new(inner_w, 32.0),
+        );
+        painter.text(
+            Pos2::new(row3.min.x, row3.center().y),
+            Align2::LEFT_CENTER,
+            "格式",
+            widgets::font(11.5),
+            t.text_muted,
+        );
+        let fmt_rect = Rect::from_min_size(
+            Pos2::new(row3.min.x + 40.0, row3.min.y + 1.0),
+            Vec2::new(126.0, 30.0),
+        );
+        let fmt_idx = if self.config.fmt == config::FORMAT_JPG {
+            1
+        } else {
+            0
+        };
+        if let Some(i) = widgets::segmented(
+            ui,
+            painter,
+            t,
+            &mut self.hits,
+            "fmt",
+            fmt_rect,
+            &[("png", "PNG"), ("jpg", "JPG")],
+            fmt_idx,
+            true,
+            SegTone::Subtle,
+        ) {
+            self.set_format(if i == 0 {
+                config::FORMAT_PNG
+            } else {
+                config::FORMAT_JPG
+            });
+        }
+        let pick_rect = Rect::from_min_size(
+            Pos2::new(row3.max.x - 96.0, row3.min.y + 1.0),
+            Vec2::new(96.0, 30.0),
+        );
+        if widgets::pill_button(
+            ui,
+            painter,
+            t,
+            &mut self.hits,
+            pick_rect,
+            PillSpec {
+                id: "out.pick_dir",
+                label: "选择目录",
+                kind: PillKind::Ghost,
+                enabled: true,
+                tooltip: Some("选择导出目录（留空 = 与原图同目录）"),
+            },
+        ) {
+            self.on_pick_out_dir();
+        }
+
+        // Row 4: output directory display.
+        let dir_text = if self.config.out_dir.trim().is_empty() {
+            "输出目录：与原图同目录".to_owned()
+        } else {
+            format!("输出目录：{}", self.config.out_dir.trim())
+        };
+        painter.text(
+            Pos2::new(inner.min.x, row3.max.y + 14.0),
+            Align2::LEFT_CENTER,
+            widgets::fit_text(ui.ctx(), &dir_text, 11.0, inner_w),
+            widgets::font(11.0),
+            t.text_secondary,
+        );
+
+        // Row 5: explanation links.
+        let links_y = row3.max.y + 28.0;
+        let help_rect =
+            Rect::from_min_size(Pos2::new(inner.min.x, links_y), Vec2::new(126.0, 30.0));
+        if widgets::pill_button(
+            ui,
+            painter,
+            t,
+            &mut self.hits,
+            help_rect,
+            PillSpec {
+                id: "out.help",
+                label: "扩展黑白点说明",
+                kind: PillKind::Quiet,
+                enabled: true,
+                tooltip: Some("各代面板建议值与原理（右侧说明抽屉）"),
+            },
+        ) {
+            self.open_drawer(DrawerKind::ExpandHelp);
+        }
+        let keys_rect = Rect::from_min_size(
+            Pos2::new(help_rect.max.x + 6.0, links_y),
+            Vec2::new(72.0, 30.0),
+        );
+        if widgets::pill_button(
+            ui,
+            painter,
+            t,
+            &mut self.hits,
+            keys_rect,
+            PillSpec {
+                id: "out.keys",
+                label: "快捷键",
+                kind: PillKind::Quiet,
+                enabled: true,
+                tooltip: Some("画布与快捷键操作说明"),
+            },
+        ) {
+            self.open_drawer(DrawerKind::Keys);
+        }
     }
-
-    // ---------- footer ----------
-
     fn draw_footer(&self, painter: &egui::Painter, t: &Tokens, rect: Rect) {
         let pill = CornerRadius::same(22);
         painter.add(t.shadow.as_shape(rect, pill));
@@ -1639,16 +2277,242 @@ impl EsmApp {
 
     // ---------- overlays: dropdown / drawer / modal / toast ----------
 
-    fn draw_device_popup(
-        &mut self,
-        _ui: &Ui,
-        _painter: &egui::Painter,
-        _t: &Tokens,
-        _layout: Layout,
-    ) {
-        // N14 implements the searchable device selector.
-    }
+    fn draw_device_popup(&mut self, ui: &Ui, painter: &egui::Painter, t: &Tokens, layout: Layout) {
+        if !self.dd_open {
+            return;
+        }
+        let Some(anchor) = self.hits.rect("dd.device") else {
+            return;
+        };
+        let ctx = ui.ctx().clone();
+        let popup = Rect::from_min_size(
+            Pos2::new(anchor.min.x, anchor.max.y + 6.0),
+            Vec2::new(
+                anchor.width(),
+                360.0_f32
+                    .min(layout.footer.min.y - anchor.max.y - 16.0)
+                    .max(200.0),
+            ),
+        );
+        self.dd_rect_prev = anchor.union(popup);
+        painter.add(t.shadow.as_shape(popup, CornerRadius::same(14)));
+        painter.rect_filled(popup, CornerRadius::same(14), t.popup_fill);
+        painter.rect_stroke(
+            popup,
+            CornerRadius::same(14),
+            Stroke::new(1.0, t.glass_stroke),
+            StrokeKind::Inside,
+        );
 
+        // Search field.
+        let search_rect = Rect::from_min_size(
+            Pos2::new(popup.min.x + 10.0, popup.min.y + 10.0),
+            Vec2::new(popup.width() - 20.0, 32.0),
+        );
+        let editing = matches!(
+            &self.edit,
+            Some(TextEditState {
+                target: EditTarget::DeviceSearch,
+                ..
+            })
+        );
+        let s_resp = widgets::hit(
+            ui,
+            "dd.search",
+            search_rect,
+            &mut self.hits,
+            "搜索机型",
+            Some("输入品牌 / 型号 / 分辨率过滤"),
+            true,
+        );
+        if s_resp.clicked() && !editing {
+            self.edit = Some(TextEditState {
+                target: EditTarget::DeviceSearch,
+                buf: self.dd_search.clone(),
+            });
+        }
+        let editing = matches!(
+            &self.edit,
+            Some(TextEditState {
+                target: EditTarget::DeviceSearch,
+                ..
+            })
+        );
+        painter.rect_filled(search_rect, CornerRadius::same(10), t.input_fill);
+        painter.rect_stroke(
+            search_rect,
+            CornerRadius::same(10),
+            if editing {
+                Stroke::new(1.4, t.accent)
+            } else {
+                Stroke::new(1.0, t.input_stroke)
+            },
+            StrokeKind::Inside,
+        );
+        let filter_text = if editing {
+            self.edit
+                .as_ref()
+                .map(|e| e.buf.clone())
+                .unwrap_or_default()
+        } else {
+            self.dd_search.clone()
+        };
+        let (shown, color) = if filter_text.is_empty() {
+            ("搜索机型 / 品牌 / 分辨率…".to_owned(), t.text_muted)
+        } else {
+            (filter_text.clone(), t.text_primary)
+        };
+        let sx = search_rect.min.x + 10.0;
+        painter.text(
+            Pos2::new(sx, search_rect.center().y),
+            Align2::LEFT_CENTER,
+            widgets::fit_text(&ctx, &shown, 12.0, search_rect.width() - 20.0),
+            widgets::font(12.0),
+            color,
+        );
+        if editing {
+            let caret_x = (sx + widgets::text_width(&ctx, &filter_text, 12.0) + 1.5)
+                .min(search_rect.max.x - 6.0);
+            painter.line_segment(
+                [
+                    Pos2::new(caret_x, search_rect.center().y - 8.0),
+                    Pos2::new(caret_x, search_rect.center().y + 8.0),
+                ],
+                Stroke::new(1.5, t.accent),
+            );
+        }
+
+        // Filtered device list.
+        let kw = filter_text.trim().to_lowercase();
+        let mut matches: Vec<(&'static str, &'static Device)> = Vec::new();
+        for brand in self.catalog.brand_names() {
+            if let Some(devs) = self.catalog.devices(brand) {
+                for d in devs {
+                    if kw.is_empty() {
+                        matches.push((brand, d));
+                    } else {
+                        let hay = format!(
+                            "{} {} {} {} {}x{} {} {}",
+                            brand, d.model, d.w, d.h, d.w, d.h, d.note, d.ppi
+                        )
+                        .to_lowercase();
+                        if kw.split_whitespace().all(|w| hay.contains(w)) {
+                            matches.push((brand, d));
+                        }
+                    }
+                }
+            }
+        }
+        let row_h = 38.0_f32;
+        let list_top = search_rect.max.y + 8.0;
+        let list_bottom = popup.max.y - 8.0;
+        let view_h = (list_bottom - list_top).max(10.0);
+        let total_h = matches.len() as f32 * row_h;
+        let max_scroll = (total_h - view_h).max(0.0);
+        if let Some(pos) = ctx.input(|i| i.pointer.hover_pos()) {
+            if popup.contains(pos) {
+                let dy = Self::wheel_dy(&ctx);
+                if dy != 0.0 {
+                    self.dd_scroll = (self.dd_scroll - dy * 48.0).clamp(0.0, max_scroll);
+                }
+            }
+        }
+        self.dd_scroll = self.dd_scroll.clamp(0.0, max_scroll);
+        let clip = painter.with_clip_rect(Rect::from_min_max(
+            Pos2::new(popup.min.x + 4.0, list_top),
+            Pos2::new(popup.max.x - 4.0, list_bottom),
+        ));
+        if matches.is_empty() {
+            painter.text(
+                Pos2::new(popup.center().x, list_top + 30.0),
+                Align2::CENTER_CENTER,
+                "没有匹配的机型",
+                widgets::font(12.0),
+                t.text_muted,
+            );
+            return;
+        }
+        let first = (self.dd_scroll / row_h).floor() as usize;
+        let mut clicked_sel: Option<(&'static str, &'static str)> = None;
+        let mut idx = first;
+        let badge_txt = "推算";
+        let badge_w = widgets::badge_width(&ctx, badge_txt, false);
+        while idx < matches.len() {
+            let y = list_top + idx as f32 * row_h - self.dd_scroll;
+            if y >= list_bottom {
+                break;
+            }
+            let row = Rect::from_min_size(
+                Pos2::new(popup.min.x + 6.0, y),
+                Vec2::new(popup.width() - 12.0, row_h - 2.0),
+            );
+            if row.max.y < list_top {
+                idx += 1;
+                continue;
+            }
+            let (brand, d) = matches[idx];
+            let selected = self.config.custom.is_none()
+                && self.config.brand == brand
+                && self.config.model == d.model;
+            let tip = if d.note.is_empty() {
+                format!(
+                    "{w}×{h} · {ppi} PPI · {inch:.1} 寸",
+                    w = d.w,
+                    h = d.h,
+                    ppi = d.ppi,
+                    inch = d.inch
+                )
+            } else {
+                d.note.to_owned()
+            };
+            let id = format!("dd.row.{idx}");
+            let label = format!("{brand} / {}", d.model);
+            let resp = widgets::hit(ui, &id, row, &mut self.hits, &label, Some(&tip), true);
+            if selected {
+                clip.rect_filled(row, CornerRadius::same(9), t.accent_soft);
+            } else if resp.hovered() {
+                clip.rect_filled(row, CornerRadius::same(9), t.neutral_soft);
+            }
+            let res_text = format!("{}×{}", d.w, d.h);
+            let res_w = widgets::text_width(&ctx, &res_text, 10.8);
+            let res_x = row.max.x - 8.0;
+            clip.text(
+                Pos2::new(res_x, row.center().y),
+                Align2::RIGHT_CENTER,
+                &res_text,
+                widgets::font(10.8),
+                if selected { t.accent } else { t.text_muted },
+            );
+            let mut text_right = res_x - res_w - 8.0;
+            if !d.certain {
+                let brect = Rect::from_min_size(
+                    Pos2::new(text_right - badge_w, row.center().y - 9.0),
+                    Vec2::new(badge_w, 18.0),
+                );
+                widgets::badge(&clip, brect, t, badge_txt, Tone::Warning, false);
+                text_right = brect.min.x - 6.0;
+            }
+            let label_w = (text_right - (row.min.x + 10.0)).max(40.0);
+            clip.text(
+                Pos2::new(row.min.x + 10.0, row.center().y),
+                Align2::LEFT_CENTER,
+                widgets::fit_text(&ctx, &label, 12.0, label_w),
+                if selected {
+                    widgets::bold(12.0)
+                } else {
+                    widgets::font(12.0)
+                },
+                if selected { t.accent } else { t.text_primary },
+            );
+            if resp.clicked() {
+                clicked_sel = Some((brand, d.model));
+            }
+            idx += 1;
+        }
+        if let Some((brand, model)) = clicked_sel {
+            self.select_device(brand, model);
+        }
+    }
     fn draw_drawer(&mut self, ui: &Ui, painter: &egui::Painter, t: &Tokens, layout: Layout) {
         let Some(kind) = self.drawer else { return };
         let ctx = ui.ctx().clone();

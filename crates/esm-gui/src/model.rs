@@ -324,8 +324,8 @@ mod tests {
         assert!((h - 400.0).abs() < 1e-3);
         assert!((w - 300.0).abs() < 1e-3);
         let (w2, h2) = fit_canvas(1680, 1264, 600.0, 400.0);
-        assert!((w2 - 600.0).abs() < 1e-3);
-        assert!((h2 - 600.0 * 1264.0 / 1680.0).abs() < 1e-2);
+        assert!((h2 - 400.0).abs() < 1e-3, "h2={h2}");
+        assert!((w2 - 400.0 * 1680.0 / 1264.0).abs() < 1e-2, "w2={w2}");
         let (w3, h3) = fit_canvas(1440, 1920, 1.0, 1.0);
         assert!(w3 > 0.0 && h3 > 0.0);
     }
