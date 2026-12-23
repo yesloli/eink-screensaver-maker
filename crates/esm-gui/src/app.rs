@@ -1,24 +1,1582 @@
-//! N01 application skeleton: an empty eframe window.
+//! Main application shell + state model (N11), extended by N12–N15.
+//!
+//! Layout mirrors the design language of `MangaResizeRust`: floating pill
+//! topbar, aurora backdrop, glass stage / inspector cards / thumbnail strip,
+//! capsule footer. Every interactive region is recorded in [`HitMap`] so
+//! headless tests can drive clicks and assert bounds without a window.
 
-use eframe::egui;
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::time::Instant;
 
-/// Root application state (extended by later nodes).
-#[derive(Default)]
-pub struct EsmApp;
+use eframe::egui::{
+    self, Align2, Color32, CornerRadius, CursorIcon, Pos2, Rect, Stroke, StrokeKind, TextureHandle,
+    TextureOptions, Ui, Vec2,
+};
 
-impl EsmApp {
-    /// Build the app state for a new window.
-    pub fn new(_cc: &eframe::CreationContext<'_>) -> Self {
-        Self
+use esm_core::catalog::{Catalog, Device};
+use esm_core::config::{self, Config};
+use esm_core::config_store;
+
+use crate::model::{self, GalleryItem, InsertOutcome};
+use crate::theme::{self, ThemeMode, Tokens};
+use crate::widgets::{self, HitMap, Icon, PillKind, PillSpec, Tone};
+
+// ---------- layout constants (logical px) ----------
+
+pub const PAD_X: f32 = 22.0;
+pub const TOP_Y: f32 = 14.0;
+pub const TOP_H: f32 = 56.0;
+pub const GAP: f32 = 14.0;
+pub const FOOT_H: f32 = 46.0;
+pub const INSPECTOR_W: f32 = 336.0;
+pub const COL_GAP: f32 = 14.0;
+pub const TOOLBAR_H: f32 = 38.0;
+pub const STRIP_H: f32 = 82.0;
+pub const INFO_H: f32 = 22.0;
+pub const CARD_GAP: f32 = 12.0;
+pub const CARD1_H: f32 = 204.0;
+pub const CARD2_H: f32 = 104.0;
+
+/// Thumbnail edge in the strip (= model::THUMB), plus gap between tiles.
+const THUMB_F: f32 = 62.0;
+const THUMB_GAP: f32 = 10.0;
+
+/// Longest side of the rasterised preview texture (fast drag updates).
+#[allow(dead_code)] // wired in N13
+const PREVIEW_MAX_SIDE: f64 = 1200.0;
+
+// ---------- state types ----------
+
+/// Small transient toast shown above the footer.
+#[derive(Debug, Clone)]
+pub struct Toast {
+    pub text: String,
+    pub tone: Tone,
+    pub born: Instant,
+    pub dur_s: f32,
+}
+
+/// Simple modal notice (errors / confirmations).
+#[derive(Debug, Clone)]
+pub struct Notice {
+    pub title: String,
+    pub lines: Vec<String>,
+}
+
+/// Right-side explanation drawer kinds (`灰度与输出` card links).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DrawerKind {
+    ExpandHelp,
+    Keys,
+}
+
+/// Inline text-edit targets (custom painted fields, no egui TextEdit).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EditTarget {
+    DeviceSearch,
+    CustomSize,
+}
+
+#[derive(Debug, Clone)]
+pub struct TextEditState {
+    pub target: EditTarget,
+    pub buf: String,
+}
+
+/// Cached preview texture + signature of the state it was rendered from.
+pub struct PreviewTex {
+    pub key: String,
+    pub tex: TextureHandle,
+    pub w: u32,
+    pub h: u32,
+}
+
+/// Callback types for injected file/folder pickers (tests replace `rfd`).
+pub type PickFilesFn = Box<dyn FnMut() -> Vec<PathBuf>>;
+pub type PickFolderFn = Box<dyn FnMut() -> Option<PathBuf>>;
+
+/// Computed layout rects for one frame.
+#[derive(Debug, Clone, Copy)]
+pub struct Layout {
+    pub screen: Rect,
+    pub topbar: Rect,
+    pub footer: Rect,
+    pub stage: Rect,
+    pub toolbar: Rect,
+    pub strip: Rect,
+    pub info: Rect,
+    pub cards: [Rect; 3],
+    pub left_x: f32,
+    pub left_w: f32,
+}
+
+// ---------- app ----------
+
+pub struct EsmApp {
+    pub theme: ThemeMode,
+    pub config: Config,
+    pub config_path: PathBuf,
+    pub catalog: Catalog,
+    pub items: Vec<GalleryItem>,
+    pub cur: Option<usize>,
+    pub hits: HitMap,
+    /// Toast message (auto-expires).
+    pub toast: Option<Toast>,
+    /// Modal notice (blocks shortcuts while open).
+    pub modal: Option<Notice>,
+    /// Explanation drawer.
+    pub drawer: Option<DrawerKind>,
+    pub drawer_scroll: f32,
+    /// Device dropdown popup state.
+    pub dd_open: bool,
+    pub dd_scroll: f32,
+    /// Previous-frame union rect of trigger + popup (click-outside detection).
+    #[allow(dead_code)] // wired in N14
+    dd_rect_prev: Rect,
+    /// Active inline text edit.
+    pub edit: Option<TextEditState>,
+    /// Custom-size field text (non-edit display + last attempt).
+    pub custom_text: String,
+    /// Inline validation hint under the custom-size row.
+    pub custom_warn: Option<String>,
+    /// Canvas drag anchor (pointer position in output-space units).
+    pub drag_last_out: Option<(f64, f64)>,
+    /// Horizontal scroll offset of the thumbnail strip.
+    pub strip_scroll: f32,
+    /// Preview canvas rect recorded for interactions/tests.
+    pub canvas_rect: Rect,
+    /// Cached preview texture.
+    pub preview: Option<PreviewTex>,
+    /// Thumbnail textures keyed by item key.
+    pub thumb_tex: BTreeMap<String, TextureHandle>,
+    /// Injected callbacks (None → use `rfd`).
+    pub pick_files: Option<PickFilesFn>,
+    pub pick_folder: Option<PickFolderFn>,
+}
+
+impl Default for EsmApp {
+    fn default() -> Self {
+        let catalog = Catalog::builtin();
+        let config = Config::default();
+        Self::new_headless(PathBuf::new(), catalog, config)
     }
 }
 
-impl eframe::App for EsmApp {
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        egui::CentralPanel::default().show(ui, |ui| {
-            ui.centered_and_justified(|ui| {
-                ui.label(format!("{} {}", esm_core::APP_NAME, esm_core::APP_VERSION));
-            });
+impl EsmApp {
+    /// Real app entry: loads / migrates config, installs fonts + theme.
+    pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
+        let catalog = Catalog::builtin();
+        let path = config_store::config_path();
+        let config = config_store::load_or_migrate(&path, &config_store::legacy_candidates())
+            .map(|r| r.config)
+            .unwrap_or_default();
+        let _ = crate::fonts::install(&cc.egui_ctx, false);
+        let app = Self::new_headless(path, catalog, config);
+        theme::apply_theme(&cc.egui_ctx, app.theme);
+        app
+    }
+
+    /// Headless/test constructor: explicit config path + config, no disk I/O.
+    pub fn new_headless(config_path: PathBuf, catalog: Catalog, config: Config) -> Self {
+        let custom_text = config
+            .custom
+            .map(|(w, h)| format!("{w}x{h}"))
+            .unwrap_or_default();
+        Self {
+            theme: ThemeMode::Light,
+            config,
+            config_path,
+            catalog,
+            items: Vec::new(),
+            cur: None,
+            hits: HitMap::default(),
+            toast: None,
+            modal: None,
+            drawer: None,
+            drawer_scroll: 0.0,
+            dd_open: false,
+            dd_scroll: 0.0,
+            dd_rect_prev: Rect::NOTHING,
+            edit: None,
+            custom_text,
+            custom_warn: None,
+            drag_last_out: None,
+            strip_scroll: 0.0,
+            canvas_rect: Rect::NOTHING,
+            preview: None,
+            thumb_tex: BTreeMap::new(),
+            pick_files: None,
+            pick_folder: None,
+        }
+    }
+
+    // ---------- theme / frame driving ----------
+
+    pub fn set_theme(&mut self, ctx: &egui::Context, mode: ThemeMode) {
+        self.theme = mode;
+        theme::apply_theme(ctx, mode);
+    }
+
+    pub fn toggle_theme(&mut self, ctx: &egui::Context) {
+        self.set_theme(ctx, self.theme.toggled());
+    }
+
+    /// One headless frame (mirrors `GalleryApp::run_frame`).
+    pub fn run_frame(&mut self, ctx: &egui::Context, input: egui::RawInput) -> egui::FullOutput {
+        let mut out = ctx.run_ui(input, |ui| self.show(ui));
+        out.textures_delta.clear();
+        out
+    }
+
+    pub fn set_notice(&mut self, title: impl Into<String>, lines: Vec<String>) {
+        self.modal = Some(Notice {
+            title: title.into(),
+            lines,
         });
+    }
+
+    pub fn show_toast(&mut self, text: impl Into<String>, tone: Tone) {
+        self.toast = Some(Toast {
+            text: text.into(),
+            tone,
+            born: Instant::now(),
+            dur_s: 2.8,
+        });
+    }
+
+    pub fn open_drawer(&mut self, kind: DrawerKind) {
+        self.drawer = Some(kind);
+        self.drawer_scroll = 0.0;
+        self.dd_open = false;
+        self.edit = None;
+    }
+
+    // ---------- derived state ----------
+
+    pub fn out_size(&self) -> (u32, u32) {
+        self.config.target_size(&self.catalog)
+    }
+
+    pub fn cur_item(&self) -> Option<&GalleryItem> {
+        self.cur.and_then(|i| self.items.get(i))
+    }
+
+    pub fn cur_item_mut(&mut self) -> Option<&mut GalleryItem> {
+        let i = self.cur?;
+        self.items.get_mut(i)
+    }
+
+    pub fn selected_device(&self) -> Option<&'static Device> {
+        self.catalog.device(&self.config.brand, &self.config.model)
+    }
+
+    pub fn out_done(&self) -> usize {
+        self.items.iter().filter(|it| it.done).count()
+    }
+
+    /// Drop bases outside `cur-1..=cur+1` (plan §2.2 memory bound).
+    pub fn keep_base_window(&mut self) {
+        let Some(cur) = self.cur else { return };
+        for (i, it) in self.items.iter_mut().enumerate() {
+            let keep = i + 1 >= cur && i <= cur + 1;
+            if !keep {
+                it.drop_base();
+            }
+        }
+    }
+
+    // ---------- input processing (before painting) ----------
+
+    fn begin_frame(&mut self, ctx: &egui::Context) {
+        if let Some(t) = &self.toast {
+            if t.born.elapsed().as_secs_f32() > t.dur_s {
+                self.toast = None;
+            }
+        }
+        self.handle_dropped_files(ctx);
+        self.handle_edit_events(ctx);
+        self.handle_shortcuts(ctx);
+        self.handle_canvas_drag(ctx);
+    }
+
+    fn handle_dropped_files(&mut self, ctx: &egui::Context) {
+        let dropped = ctx.input(|i| i.raw.dropped_files.clone());
+        if dropped.is_empty() {
+            return;
+        }
+        let mut paths: Vec<PathBuf> = Vec::new();
+        for f in dropped {
+            let p = f.path().to_path_buf();
+            if p.is_dir() {
+                if let Ok(entries) = std::fs::read_dir(&p) {
+                    let mut files: Vec<PathBuf> = entries
+                        .filter_map(|e| e.ok().map(|e| e.path()))
+                        .filter(|q| q.is_file())
+                        .collect();
+                    files.sort();
+                    paths.extend(files);
+                }
+            } else {
+                paths.push(p);
+            }
+        }
+        if !paths.is_empty() {
+            self.add_paths(&paths);
+        }
+    }
+
+    fn handle_shortcuts(&mut self, ctx: &egui::Context) {
+        if self.modal.is_some() {
+            let close =
+                ctx.input(|i| i.key_pressed(egui::Key::Escape) || i.key_pressed(egui::Key::Enter));
+            if close {
+                self.modal = None;
+            }
+            return;
+        }
+        if self.drawer.is_some() {
+            if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+                self.drawer = None;
+            }
+            return;
+        }
+        if self.edit.is_some() {
+            return;
+        }
+        if self.dd_open && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+            self.dd_open = false;
+            return;
+        }
+        let events = ctx.input(|i| i.events.clone());
+        let mut open_files = false;
+        for ev in &events {
+            let egui::Event::Key {
+                key,
+                pressed: true,
+                modifiers,
+                ..
+            } = ev
+            else {
+                continue;
+            };
+            match key {
+                egui::Key::ArrowLeft => self.nudge_cur(-1.0, 0.0, modifiers.shift),
+                egui::Key::ArrowRight => self.nudge_cur(1.0, 0.0, modifiers.shift),
+                egui::Key::ArrowUp => self.nudge_cur(0.0, -1.0, modifiers.shift),
+                egui::Key::ArrowDown => self.nudge_cur(0.0, 1.0, modifiers.shift),
+                egui::Key::A if !self.dd_open => self.step_cur(-1),
+                egui::Key::D if !self.dd_open => self.step_cur(1),
+                egui::Key::Delete => self.remove_cur(),
+                egui::Key::O if modifiers.command => open_files = true,
+                _ => {}
+            }
+        }
+        if open_files {
+            self.on_add_files();
+        }
+    }
+
+    fn nudge_cur(&mut self, dx: f64, dy: f64, shift: bool) {
+        if self.modal.is_some() || self.drawer.is_some() || self.edit.is_some() {
+            return;
+        }
+        let (ow, oh) = self.out_size();
+        let step = if shift { 10.0 } else { 1.0 };
+        if let Some(it) = self.cur_item_mut() {
+            it.nudge(ow, oh, dx * step, dy * step);
+        }
+    }
+
+    pub fn step_cur(&mut self, d: i64) {
+        if self.items.is_empty() {
+            return;
+        }
+        let n = self.items.len() as i64;
+        let cur = self.cur.unwrap_or(0) as i64;
+        let next = ((cur + d) % n + n) % n;
+        self.cur = Some(next as usize);
+        self.keep_base_window();
+        if let Err(err) = self.ensure_cur_base() {
+            self.show_toast(err, Tone::Danger);
+        }
+        self.ensure_strip_visible();
+    }
+
+    fn ensure_strip_visible(&mut self) {
+        let Some(i) = self.cur else { return };
+        let x = i as f32 * (THUMB_F + THUMB_GAP);
+        let view_w = 400.0;
+        if x < self.strip_scroll {
+            self.strip_scroll = x;
+        } else if x + THUMB_F > self.strip_scroll + view_w {
+            self.strip_scroll = x + THUMB_F - view_w;
+        }
+        if self.strip_scroll < 0.0 {
+            self.strip_scroll = 0.0;
+        }
+    }
+
+    // ---------- canvas drag ----------
+
+    fn handle_canvas_drag(&mut self, ctx: &egui::Context) {
+        let pointer_pos = ctx.input(|i| i.pointer.interact_pos());
+        let down = ctx.input(|i| i.pointer.primary_down());
+        let pressed = ctx.input(|i| i.pointer.primary_pressed());
+        if !down {
+            self.drag_last_out = None;
+            return;
+        }
+        if self.cur.is_none() {
+            self.drag_last_out = None;
+            return;
+        }
+        if self.modal.is_some() || self.drawer.is_some() || self.dd_open || self.edit.is_some() {
+            self.drag_last_out = None;
+            return;
+        }
+        let canvas = self.canvas_rect;
+        if canvas.width() <= 1.0 || canvas.height() <= 1.0 {
+            return;
+        }
+        let Some(pos) = pointer_pos else {
+            return;
+        };
+        let (ow, oh) = self.out_size();
+        let out_pos = (
+            (pos.x - canvas.min.x) as f64 * ow as f64 / canvas.width() as f64,
+            (pos.y - canvas.min.y) as f64 * oh as f64 / canvas.height() as f64,
+        );
+        if pressed {
+            if canvas.contains(pos) {
+                self.drag_last_out = Some(out_pos);
+                ctx.set_cursor_icon(CursorIcon::Grabbing);
+            }
+            return;
+        }
+        if let Some((lx, ly)) = self.drag_last_out {
+            let dx = out_pos.0 - lx;
+            let dy = out_pos.1 - ly;
+            if dx != 0.0 || dy != 0.0 {
+                if let Some(it) = self.cur_item_mut() {
+                    it.nudge(ow, oh, dx, dy);
+                }
+                ctx.set_cursor_icon(CursorIcon::Grabbing);
+            }
+            self.drag_last_out = Some(out_pos);
+        }
+    }
+
+    // ---------- gallery operations (N12) ----------
+
+    pub fn set_pick_files<F: FnMut() -> Vec<PathBuf> + 'static>(&mut self, f: F) {
+        self.pick_files = Some(Box::new(f));
+    }
+
+    pub fn set_pick_folder<F: FnMut() -> Option<PathBuf> + 'static>(&mut self, f: F) {
+        self.pick_folder = Some(Box::new(f));
+    }
+
+    /// Add paths (files; directories are expanded one level like old `_on_drop`).
+    pub fn add_paths(&mut self, paths: &[PathBuf]) -> InsertOutcome {
+        let (ow, oh) = self.out_size();
+        let existing: std::collections::BTreeSet<String> =
+            self.items.iter().map(|it| it.key.clone()).collect();
+        let (mut new_items, outcome) = model::build_items(paths, &existing, ow, oh);
+        let was_empty = self.items.is_empty();
+        if !new_items.is_empty() {
+            for it in new_items.iter_mut().skip(1) {
+                it.drop_base();
+            }
+            self.items.append(&mut new_items);
+            if was_empty {
+                self.cur = Some(0);
+            }
+            self.keep_base_window();
+            if let Err(err) = self.ensure_cur_base() {
+                self.show_toast(err, Tone::Danger);
+            }
+            self.ensure_strip_visible();
+        }
+        if !outcome.failed.is_empty() {
+            let lines: Vec<String> = outcome
+                .failed
+                .iter()
+                .map(|(name, err)| format!("{name}：{err}"))
+                .collect();
+            self.set_notice("以下文件打不开", lines);
+        } else if outcome.added > 0 {
+            let msg = if outcome.skipped_dupes > 0 {
+                format!(
+                    "已添加 {} 张（跳过重复 {} 张）",
+                    outcome.added, outcome.skipped_dupes
+                )
+            } else {
+                format!("已添加 {} 张图片", outcome.added)
+            };
+            self.show_toast(msg, Tone::Success);
+        }
+        outcome
+    }
+
+    pub fn on_add_files(&mut self) {
+        let paths = match &mut self.pick_files {
+            Some(f) => f(),
+            None => rfd::FileDialog::new()
+                .add_filter(
+                    "图片",
+                    &[
+                        "png", "jpg", "jpeg", "jfif", "webp", "bmp", "tif", "tiff", "gif",
+                    ],
+                )
+                .add_filter("所有文件", &["*"])
+                .pick_files()
+                .unwrap_or_default(),
+        };
+        if !paths.is_empty() {
+            self.add_paths(&paths);
+        }
+    }
+
+    pub fn on_add_folder(&mut self) {
+        let dir = match &mut self.pick_folder {
+            Some(f) => f(),
+            None => rfd::FileDialog::new().pick_folder(),
+        };
+        let Some(dir) = dir else { return };
+        match std::fs::read_dir(&dir) {
+            Ok(entries) => {
+                let mut files: Vec<PathBuf> = entries
+                    .filter_map(|e| e.ok().map(|e| e.path()))
+                    .filter(|p| p.is_file())
+                    .collect();
+                files.sort();
+                if files.is_empty() {
+                    self.show_toast("该文件夹里没有图片", Tone::Warning);
+                } else {
+                    self.add_paths(&files);
+                }
+            }
+            Err(err) => self.set_notice("读取目录失败", vec![format!("{dir:?}：{err}")]),
+        }
+    }
+
+    pub fn remove_cur(&mut self) {
+        if self.edit.is_some() || self.modal.is_some() {
+            return;
+        }
+        let Some(cur) = self.cur else { return };
+        if cur >= self.items.len() {
+            return;
+        }
+        self.items.remove(cur);
+        if self.items.is_empty() {
+            self.cur = None;
+        } else if cur >= self.items.len() {
+            self.cur = Some(self.items.len() - 1);
+        }
+        self.keep_base_window();
+        if self.cur.is_some() {
+            if let Err(err) = self.ensure_cur_base() {
+                self.show_toast(err, Tone::Danger);
+            }
+        }
+        self.ensure_strip_visible();
+    }
+
+    fn handle_edit_events(&mut self, _ctx: &egui::Context) {
+        // Filled in by N14 (inline editors); no-op for N11–N13.
+    }
+
+    pub fn ensure_cur_base(&mut self) -> Result<(), String> {
+        let Some(i) = self.cur else { return Ok(()) };
+        let mut loaded = false;
+        if let Some(it) = self.items.get_mut(i) {
+            if it.base.is_none() {
+                model::reload_base(it)?;
+                loaded = true;
+            }
+        }
+        if loaded {
+            let (ow, oh) = self.out_size();
+            if let Some(it) = self.items.get_mut(i) {
+                it.clamp(ow, oh);
+            }
+        }
+        Ok(())
+    }
+
+    /// Sum of mouse-wheel deltas (positive = wheel up) in this frame's events.
+    pub fn wheel_dy(ctx: &egui::Context) -> f32 {
+        let mut dy = 0.0f32;
+        ctx.input(|i| {
+            for ev in &i.events {
+                if let egui::Event::MouseWheel { delta, .. } = ev {
+                    dy += delta.y;
+                }
+            }
+        });
+        dy
+    }
+
+    // ---------- layout ----------
+
+    pub fn compute_layout(&self, screen: Rect) -> Layout {
+        let topbar = Rect::from_min_size(
+            Pos2::new(screen.min.x + PAD_X, screen.min.y + TOP_Y),
+            Vec2::new((screen.width() - PAD_X * 2.0).max(10.0), TOP_H),
+        );
+        let footer = Rect::from_min_size(
+            Pos2::new(screen.min.x + PAD_X, screen.max.y - TOP_Y - FOOT_H),
+            Vec2::new((screen.width() - PAD_X * 2.0).max(10.0), FOOT_H),
+        );
+        let content_top = topbar.max.y + GAP;
+        let content_bottom = footer.min.y - GAP;
+        let inspector_x = screen.max.x - PAD_X - INSPECTOR_W;
+        let left_x = screen.min.x + PAD_X;
+        let left_w = (inspector_x - COL_GAP - left_x).max(80.0);
+
+        let info = Rect::from_min_size(
+            Pos2::new(left_x, content_bottom - INFO_H),
+            Vec2::new(left_w, INFO_H),
+        );
+        let strip = Rect::from_min_size(
+            Pos2::new(left_x, info.min.y - 8.0 - STRIP_H),
+            Vec2::new(left_w, STRIP_H),
+        );
+        let toolbar = Rect::from_min_size(
+            Pos2::new(left_x, strip.min.y - 8.0 - TOOLBAR_H),
+            Vec2::new(left_w, TOOLBAR_H),
+        );
+        let stage = Rect::from_min_max(
+            Pos2::new(left_x, content_top),
+            Pos2::new(
+                left_x + left_w,
+                (toolbar.min.y - 12.0).max(content_top + 60.0),
+            ),
+        );
+
+        let card1 = Rect::from_min_size(
+            Pos2::new(inspector_x, content_top),
+            Vec2::new(INSPECTOR_W, CARD1_H),
+        );
+        let card2 = Rect::from_min_size(
+            Pos2::new(inspector_x, card1.max.y + CARD_GAP),
+            Vec2::new(INSPECTOR_W, CARD2_H),
+        );
+        let card3 = Rect::from_min_max(
+            Pos2::new(inspector_x, card2.max.y + CARD_GAP),
+            Pos2::new(
+                inspector_x + INSPECTOR_W,
+                content_bottom.max(card2.max.y + CARD_GAP + 196.0),
+            ),
+        );
+        Layout {
+            screen,
+            topbar,
+            footer,
+            stage,
+            toolbar,
+            strip,
+            info,
+            cards: [card1, card2, card3],
+            left_x,
+            left_w,
+        }
+    }
+
+    // ---------- show ----------
+
+    pub fn show(&mut self, ui: &mut Ui) {
+        let ctx = ui.ctx().clone();
+        let screen = ui.max_rect();
+        let painter = ui.painter().clone();
+        self.begin_frame(&ctx);
+        self.hits.clear();
+
+        let layout = self.compute_layout(screen);
+        let mut t = theme::tokens(self.theme);
+        theme::paint_backdrop(&painter, screen, &t);
+
+        if self.draw_topbar(ui, &painter, &t, layout.topbar) {
+            t = theme::tokens(self.theme);
+            ctx.request_repaint();
+        }
+        self.draw_stage(ui, &painter, &t, layout.stage);
+        self.draw_toolbar(ui, &painter, &t, layout.toolbar);
+        self.draw_strip(ui, &painter, &t, layout.strip);
+        self.draw_info(&painter, &t, layout.info);
+        self.draw_card_device(ui, &painter, &t, layout.cards[0]);
+        self.draw_card_crop(ui, &painter, &t, layout.cards[1]);
+        self.draw_card_output(ui, &painter, &t, layout.cards[2]);
+        self.draw_footer(&painter, &t, layout.footer);
+
+        if self.dd_open {
+            self.draw_device_popup(ui, &painter, &t, layout);
+        }
+        if self.drawer.is_some() {
+            self.draw_drawer(ui, &painter, &t, layout);
+        }
+        if self.modal.is_some() {
+            self.draw_modal(ui, &painter, &t, screen);
+        }
+        self.draw_toast(&painter, &t, layout);
+    }
+
+    // ---------- topbar ----------
+
+    fn draw_topbar(&mut self, ui: &Ui, painter: &egui::Painter, t: &Tokens, rect: Rect) -> bool {
+        let ctx = ui.ctx().clone();
+        let pill = CornerRadius::same(28);
+        painter.add(t.shadow.as_shape(rect, pill));
+        painter.rect_filled(rect, pill, t.glass_strong);
+        painter.rect_stroke(
+            rect,
+            pill,
+            Stroke::new(1.0, t.glass_stroke),
+            StrokeKind::Inside,
+        );
+        let cy = rect.center().y;
+
+        let mut toggled = false;
+        let theme_rect =
+            Rect::from_center_size(Pos2::new(rect.max.x - 28.0, cy), Vec2::new(36.0, 36.0));
+        let (icon, tip) = match self.theme {
+            ThemeMode::Light => (Icon::Moon, "切换到深色"),
+            ThemeMode::Dark => (Icon::Sun, "切换到浅色"),
+        };
+        if widgets::circle_icon_button(
+            ui,
+            painter,
+            t,
+            &mut self.hits,
+            "topbar.theme",
+            theme_rect,
+            icon,
+            Some(tip),
+            true,
+        ) {
+            self.toggle_theme(&ctx);
+            toggled = true;
+        }
+
+        let mark = Rect::from_min_size(
+            Pos2::new(rect.min.x + 12.0, cy - 18.0),
+            Vec2::new(36.0, 36.0),
+        );
+        painter.add(t.shadow.as_shape(mark, CornerRadius::same(12)));
+        painter.rect_filled(mark, CornerRadius::same(12), t.accent);
+        widgets::draw_icon(painter, Icon::Book, mark.center(), 20.0, Color32::WHITE);
+
+        let title = esm_core::APP_NAME;
+        let title_x = mark.max.x + 10.0;
+        painter.text(
+            Pos2::new(title_x, cy),
+            Align2::LEFT_CENTER,
+            title,
+            widgets::bold(20.0),
+            t.text_primary,
+        );
+        let title_w = widgets::text_width(&ctx, title, 20.0);
+        let ver_text = format!("v{}", esm_core::APP_VERSION);
+        let ver_w = widgets::text_width(&ctx, &ver_text, 10.0) + 14.0;
+        let ver_rect = Rect::from_min_size(
+            Pos2::new(title_x + title_w + 8.0, cy - 9.0),
+            Vec2::new(ver_w, 18.0),
+        );
+        painter.rect_filled(ver_rect, CornerRadius::same(255), t.accent_soft);
+        painter.text(
+            ver_rect.center(),
+            Align2::CENTER_CENTER,
+            &ver_text,
+            widgets::font(10.0),
+            t.accent,
+        );
+
+        let has_items = !self.items.is_empty();
+        let export_rect = Rect::from_center_size(
+            Pos2::new(theme_rect.min.x - 14.0 - 52.0, cy),
+            Vec2::new(104.0, 34.0),
+        );
+        let save_rect = Rect::from_center_size(
+            Pos2::new(export_rect.min.x - 10.0 - 44.0, cy),
+            Vec2::new(88.0, 34.0),
+        );
+        let save_tip = if has_items {
+            "把当前这张导出到输出目录"
+        } else {
+            "先添加图片"
+        };
+        let export_tip = if has_items {
+            "按当前设置导出全部图片"
+        } else {
+            "先添加图片"
+        };
+        if widgets::pill_button(
+            ui,
+            painter,
+            t,
+            &mut self.hits,
+            save_rect,
+            PillSpec {
+                id: "topbar.save_one",
+                label: "保存这张",
+                kind: PillKind::Ghost,
+                enabled: has_items,
+                tooltip: Some(save_tip),
+            },
+        ) {
+            self.on_save_one();
+        }
+        if widgets::pill_button(
+            ui,
+            painter,
+            t,
+            &mut self.hits,
+            export_rect,
+            PillSpec {
+                id: "topbar.export_all",
+                label: "导出全部",
+                kind: PillKind::Primary,
+                enabled: has_items,
+                tooltip: Some(export_tip),
+            },
+        ) {
+            self.on_export_all();
+        }
+        toggled
+    }
+
+    // ---------- stage ----------
+
+    fn draw_stage(&mut self, ui: &Ui, painter: &egui::Painter, t: &Tokens, rect: Rect) {
+        widgets::glass_card(painter, rect, t, false);
+        if self.items.is_empty() {
+            self.canvas_rect = Rect::NOTHING;
+            self.draw_empty_stage(ui.ctx(), painter, t, rect);
+            return;
+        }
+        // N13 paints the real preview canvas here.
+        self.canvas_rect = Rect::NOTHING;
+        let _ = (ui, painter, t, rect);
+    }
+
+    fn draw_empty_stage(
+        &self,
+        ctx: &egui::Context,
+        painter: &egui::Painter,
+        t: &Tokens,
+        rect: Rect,
+    ) {
+        let c = rect.center();
+        let ring = Rect::from_center_size(Pos2::new(c.x, c.y - 34.0), Vec2::new(76.0, 76.0));
+        painter.circle_filled(ring.center(), 38.0, t.accent_soft);
+        widgets::draw_icon(painter, Icon::Book, ring.center(), 34.0, t.accent);
+        let head = "把图片拖进窗口，或点「添加图片」";
+        painter.text(
+            Pos2::new(c.x, c.y + 36.0),
+            Align2::CENTER_CENTER,
+            widgets::fit_text(ctx, head, 17.0, rect.width() - 40.0),
+            widgets::bold(17.0),
+            t.text_primary,
+        );
+        let sub = "支持 PNG / JPG / WebP / BMP / GIF / TIFF · 全程本地处理，不上传";
+        painter.text(
+            Pos2::new(c.x, c.y + 64.0),
+            Align2::CENTER_CENTER,
+            widgets::fit_text(ctx, sub, 12.5, rect.width() - 40.0),
+            widgets::font(12.5),
+            t.text_secondary,
+        );
+        let hint = "拖入后可拖动平移 · 滚轮缩放 · 方向键微调 1px（Shift 10px）· A/D 切换";
+        painter.text(
+            Pos2::new(c.x, c.y + 88.0),
+            Align2::CENTER_CENTER,
+            widgets::fit_text(ctx, hint, 11.5, rect.width() - 40.0),
+            widgets::font(11.5),
+            t.text_muted,
+        );
+    }
+
+    // ---------- toolbar (add files / folder / remove + count) ----------
+
+    fn draw_toolbar(&mut self, ui: &Ui, painter: &egui::Painter, t: &Tokens, rect: Rect) {
+        let has_items = !self.items.is_empty();
+        let add_rect = Rect::from_min_size(rect.min, Vec2::new(104.0, 34.0));
+        if widgets::pill_button(
+            ui,
+            painter,
+            t,
+            &mut self.hits,
+            add_rect,
+            PillSpec {
+                id: "toolbar.add_files",
+                label: "＋ 添加图片",
+                kind: PillKind::Primary,
+                enabled: true,
+                tooltip: Some("选择图片（Ctrl+O；也可以直接把图片拖进窗口）"),
+            },
+        ) {
+            self.on_add_files();
+        }
+        let folder_rect = Rect::from_min_size(
+            Pos2::new(add_rect.max.x + 8.0, rect.min.y),
+            Vec2::new(96.0, 34.0),
+        );
+        if widgets::pill_button(
+            ui,
+            painter,
+            t,
+            &mut self.hits,
+            folder_rect,
+            PillSpec {
+                id: "toolbar.add_folder",
+                label: "添加文件夹",
+                kind: PillKind::Ghost,
+                enabled: true,
+                tooltip: Some("把文件夹这一层的图片全部加入"),
+            },
+        ) {
+            self.on_add_folder();
+        }
+        let remove_rect = Rect::from_min_size(
+            Pos2::new(folder_rect.max.x + 8.0, rect.min.y),
+            Vec2::new(88.0, 34.0),
+        );
+        if widgets::pill_button(
+            ui,
+            painter,
+            t,
+            &mut self.hits,
+            remove_rect,
+            PillSpec {
+                id: "toolbar.remove",
+                label: "移除这张",
+                kind: PillKind::Quiet,
+                enabled: has_items,
+                tooltip: Some("从列表移除当前图片（Delete）"),
+            },
+        ) {
+            self.remove_cur();
+        }
+        let count = format!("共 {} 张 · 已导出 {} 张", self.items.len(), self.out_done());
+        painter.text(
+            Pos2::new(rect.max.x - 4.0, rect.center().y),
+            Align2::RIGHT_CENTER,
+            widgets::fit_text(ui.ctx(), &count, 11.5, rect.width() * 0.4),
+            widgets::font(11.5),
+            t.text_muted,
+        );
+    }
+
+    // ---------- thumbnail strip ----------
+
+    fn draw_strip(&mut self, ui: &Ui, painter: &egui::Painter, t: &Tokens, rect: Rect) {
+        widgets::glass_card(painter, rect, t, false);
+        let ctx = ui.ctx().clone();
+        if self.items.is_empty() {
+            painter.text(
+                Pos2::new(rect.min.x + 16.0, rect.center().y),
+                Align2::LEFT_CENTER,
+                "还没有图片 · 把图片拖进窗口，或点左上「添加图片」",
+                widgets::font(12.0),
+                t.text_muted,
+            );
+            return;
+        }
+        let inner_l = rect.min.x + 10.0;
+        let inner_r = rect.max.x - 10.0;
+        let view_w = (inner_r - inner_l).max(1.0);
+        let total_w = self.items.len() as f32 * (THUMB_F + THUMB_GAP) - THUMB_GAP;
+        let max_scroll = (total_w - view_w).max(0.0);
+        self.strip_scroll = self.strip_scroll.clamp(0.0, max_scroll);
+        if let Some(cur) = self.cur {
+            let x = cur as f32 * (THUMB_F + THUMB_GAP);
+            if x < self.strip_scroll {
+                self.strip_scroll = x;
+            } else if x + THUMB_F > self.strip_scroll + view_w {
+                self.strip_scroll = x + THUMB_F - view_w;
+            }
+        }
+        let thumb_y = rect.min.y + (rect.height() - THUMB_F) * 0.5;
+        let clip = painter.with_clip_rect(rect.shrink(2.0));
+        let mut clicked_idx: Option<usize> = None;
+        for i in 0..self.items.len() {
+            let x = inner_l + i as f32 * (THUMB_F + THUMB_GAP) - self.strip_scroll;
+            let r = Rect::from_min_size(Pos2::new(x, thumb_y), Vec2::splat(THUMB_F));
+            if r.max.x < inner_l - 1.0 || r.min.x > inner_r + 1.0 {
+                continue;
+            }
+            let selected = self.cur == Some(i);
+            let ring = r.expand(2.0);
+            clip.rect_filled(
+                ring,
+                CornerRadius::same(9),
+                if selected {
+                    t.accent_soft
+                } else {
+                    t.glass_strong
+                },
+            );
+            let key = self.items[i].key.clone();
+            if let Some(tex) = self.thumbnail_texture(&ctx, &key) {
+                let uv = Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0));
+                clip.image(tex.id(), r, uv, Color32::WHITE);
+            } else {
+                clip.rect_filled(r, CornerRadius::same(7), t.neutral_soft);
+            }
+            clip.rect_stroke(
+                ring,
+                CornerRadius::same(9),
+                Stroke::new(
+                    if selected { 2.0 } else { 1.0 },
+                    if selected { t.accent } else { t.input_stroke },
+                ),
+                StrokeKind::Inside,
+            );
+            if self.items[i].done {
+                let c = Pos2::new(r.max.x - 9.0, r.max.y - 9.0);
+                clip.circle_filled(c, 7.0, t.success);
+                clip.circle_stroke(c, 7.0, Stroke::new(1.5, Color32::WHITE));
+            }
+            let hit_rect = Rect::from_min_max(
+                Pos2::new(r.min.x.max(rect.min.x + 2.0), r.min.y),
+                Pos2::new(r.max.x.min(rect.max.x - 2.0), r.max.y),
+            );
+            if hit_rect.width() > 4.0 {
+                let hit_id = format!("strip.item.{i}");
+                let name = self.items[i].name.clone();
+                let resp = widgets::hit(
+                    ui,
+                    &hit_id,
+                    hit_rect,
+                    &mut self.hits,
+                    &name,
+                    Some(&name),
+                    true,
+                );
+                if resp.clicked() && self.cur != Some(i) {
+                    clicked_idx = Some(i);
+                }
+            }
+        }
+        if let Some(i) = clicked_idx {
+            self.cur = Some(i);
+            self.keep_base_window();
+            if let Err(err) = self.ensure_cur_base() {
+                self.show_toast(err, Tone::Danger);
+            }
+        }
+        if let Some(pos) = ctx.input(|i| i.pointer.hover_pos()) {
+            if rect.contains(pos) {
+                let dy = Self::wheel_dy(&ctx);
+                if dy != 0.0 {
+                    self.strip_scroll = (self.strip_scroll + dy * 24.0).clamp(0.0, max_scroll);
+                }
+            }
+        }
+    }
+
+    fn thumbnail_texture(&mut self, ctx: &egui::Context, key: &str) -> Option<TextureHandle> {
+        if let Some(t) = self.thumb_tex.get(key) {
+            return Some(t.clone());
+        }
+        let item = self.items.iter().find(|it| it.key == key)?;
+        let thumb = item.thumb.as_ref()?;
+        let img = egui::ColorImage::from_rgb(
+            [thumb.width() as usize, thumb.height() as usize],
+            thumb.as_raw(),
+        );
+        let tex = ctx.load_texture(format!("esm-thumb:{key}"), img, TextureOptions::LINEAR);
+        self.thumb_tex.insert(key.to_owned(), tex.clone());
+        Some(tex)
+    }
+
+    // ---------- info line ----------
+
+    fn draw_info(&self, painter: &egui::Painter, t: &Tokens, rect: Rect) {
+        let cy = rect.center().y;
+        match self.cur_item() {
+            None => {
+                painter.text(
+                    Pos2::new(rect.min.x + 2.0, cy),
+                    Align2::LEFT_CENTER,
+                    "未载入图片",
+                    widgets::font(11.5),
+                    t.text_muted,
+                );
+            }
+            Some(it) => {
+                let (ow, oh) = self.out_size();
+                let text = format!(
+                    "{} · {}×{} → {}×{} · 缩放 {:.0}%",
+                    it.name,
+                    it.iw,
+                    it.ih,
+                    ow,
+                    oh,
+                    it.zoom * 100.0
+                );
+                painter.text(
+                    Pos2::new(rect.min.x + 2.0, cy),
+                    Align2::LEFT_CENTER,
+                    widgets::fit_text(painter.ctx(), &text, 11.5, rect.width() - 90.0),
+                    widgets::font(11.5),
+                    t.text_secondary,
+                );
+                let pos = format!("第 {} / {} 张", self.cur.unwrap_or(0) + 1, self.items.len());
+                painter.text(
+                    Pos2::new(rect.max.x - 2.0, cy),
+                    Align2::RIGHT_CENTER,
+                    pos,
+                    widgets::font(11.5),
+                    t.text_muted,
+                );
+            }
+        }
+    }
+
+    // ---------- inspector cards ----------
+
+    fn card_frame(
+        painter: &egui::Painter,
+        t: &Tokens,
+        rect: Rect,
+        title: &str,
+        icon: Icon,
+    ) -> Rect {
+        widgets::glass_card(painter, rect, t, false);
+        let badge = Rect::from_min_size(
+            Pos2::new(rect.min.x + 14.0, rect.min.y + 10.0),
+            Vec2::splat(26.0),
+        );
+        painter.circle_filled(badge.center(), 13.0, t.accent_soft);
+        widgets::draw_icon(painter, icon, badge.center(), 15.0, t.accent);
+        painter.text(
+            Pos2::new(badge.max.x + 8.0, badge.center().y),
+            Align2::LEFT_CENTER,
+            title,
+            widgets::bold(14.0),
+            t.text_primary,
+        );
+        Rect::from_min_max(
+            Pos2::new(rect.min.x + 16.0, rect.min.y + 42.0),
+            Pos2::new(rect.max.x - 16.0, rect.max.y - 12.0),
+        )
+    }
+
+    fn draw_card_device(&mut self, ui: &Ui, painter: &egui::Painter, t: &Tokens, rect: Rect) {
+        let inner = Self::card_frame(painter, t, rect, "设备", Icon::Book);
+        let (ow, oh) = self.out_size();
+        let device_line = match self.catalog.device(&self.config.brand, &self.config.model) {
+            Some(d) if self.config.custom.is_none() => {
+                format!("{} / {}", self.config.brand, d.model)
+            }
+            _ => "自定义尺寸".to_owned(),
+        };
+        painter.text(
+            Pos2::new(inner.min.x, inner.min.y + 6.0),
+            Align2::LEFT_CENTER,
+            widgets::fit_text(ui.ctx(), &device_line, 12.5, inner.width()),
+            widgets::font(12.5),
+            t.text_secondary,
+        );
+        painter.text(
+            Pos2::new(inner.min.x, inner.min.y + 34.0),
+            Align2::LEFT_CENTER,
+            format!("{ow} × {oh}"),
+            widgets::bold(22.0),
+            t.accent,
+        );
+        if self.config.custom.is_none() {
+            if let Some(d) = self.catalog.device(&self.config.brand, &self.config.model) {
+                let sub = format!(
+                    "{:.1} 寸 · {} PPI · 比例 {:.3} : 1",
+                    d.inch,
+                    d.ppi,
+                    ow as f64 / oh.max(1) as f64
+                );
+                painter.text(
+                    Pos2::new(inner.min.x, inner.min.y + 62.0),
+                    Align2::LEFT_CENTER,
+                    widgets::fit_text(ui.ctx(), &sub, 11.5, inner.width()),
+                    widgets::font(11.5),
+                    t.text_muted,
+                );
+            }
+        } else {
+            painter.text(
+                Pos2::new(inner.min.x, inner.min.y + 62.0),
+                Align2::LEFT_CENTER,
+                format!("比例 {:.3} : 1", ow as f64 / oh.max(1) as f64),
+                widgets::font(11.5),
+                t.text_muted,
+            );
+        }
+        // N14 draws the interactive controls here.
+    }
+
+    fn draw_card_crop(&mut self, ui: &Ui, painter: &egui::Painter, t: &Tokens, rect: Rect) {
+        let inner = Self::card_frame(painter, t, rect, "构图", Icon::CircleTarget);
+        painter.text(
+            Pos2::new(inner.min.x, inner.min.y + 8.0),
+            Align2::LEFT_CENTER,
+            "拖动画面平移 · 滚轮以指针为中心缩放 · 方向键 1px（Shift 10px）",
+            widgets::font(11.5),
+            t.text_muted,
+        );
+        // N13 draws the zoom slider and buttons here.
+        let _ = ui;
+    }
+
+    fn draw_card_output(&mut self, ui: &Ui, painter: &egui::Painter, t: &Tokens, rect: Rect) {
+        let inner = Self::card_frame(painter, t, rect, "灰度与输出", Icon::Sliders);
+        let fmt = if self.config.fmt == config::FORMAT_JPG {
+            "JPG"
+        } else {
+            "PNG"
+        };
+        let line = format!(
+            "{} · 扩展黑白点 {} · 灰度 {} · 提对比 {}",
+            fmt,
+            self.config.expand,
+            if self.config.gray { "开" } else { "关" },
+            if self.config.tone { "开" } else { "关" }
+        );
+        painter.text(
+            Pos2::new(inner.min.x, inner.min.y + 8.0),
+            Align2::LEFT_CENTER,
+            widgets::fit_text(ui.ctx(), &line, 11.5, inner.width()),
+            widgets::font(11.5),
+            t.text_secondary,
+        );
+        // N14 draws the interactive controls here.
+    }
+
+    // ---------- footer ----------
+
+    fn draw_footer(&self, painter: &egui::Painter, t: &Tokens, rect: Rect) {
+        let pill = CornerRadius::same(22);
+        painter.add(t.shadow.as_shape(rect, pill));
+        painter.rect_filled(rect, pill, t.glass_strong);
+        painter.rect_stroke(
+            rect,
+            pill,
+            Stroke::new(1.0, t.glass_stroke),
+            StrokeKind::Inside,
+        );
+        let cy = rect.center().y;
+        painter.circle_filled(
+            Pos2::new(rect.min.x + 20.0, cy),
+            4.0,
+            widgets::tone_fg(t, Tone::Success),
+        );
+        let left = if self.items.is_empty() {
+            "就绪 · 把图片拖进窗口，或点「添加图片」".to_owned()
+        } else {
+            format!(
+                "就绪 · 共 {} 张 · 已导出 {} 张 · 固定 2 线程导出",
+                self.items.len(),
+                self.out_done()
+            )
+        };
+        painter.text(
+            Pos2::new(rect.min.x + 32.0, cy),
+            Align2::LEFT_CENTER,
+            widgets::fit_text(painter.ctx(), &left, 12.0, rect.width() * 0.62),
+            widgets::font(12.0),
+            t.text_primary,
+        );
+        let mode = match self.theme {
+            ThemeMode::Light => "浅色模式",
+            ThemeMode::Dark => "深色模式",
+        };
+        painter.text(
+            Pos2::new(rect.max.x - 18.0, cy),
+            Align2::RIGHT_CENTER,
+            mode,
+            widgets::font(11.5),
+            t.text_muted,
+        );
+    }
+
+    // ---------- overlays: dropdown / drawer / modal / toast ----------
+
+    fn draw_device_popup(
+        &mut self,
+        _ui: &Ui,
+        _painter: &egui::Painter,
+        _t: &Tokens,
+        _layout: Layout,
+    ) {
+        // N14 implements the searchable device selector.
+    }
+
+    fn draw_drawer(&mut self, ui: &Ui, painter: &egui::Painter, t: &Tokens, layout: Layout) {
+        let Some(kind) = self.drawer else { return };
+        let ctx = ui.ctx().clone();
+        let w = 380.0_f32.min(layout.screen.width() - 40.0);
+        let rect = Rect::from_min_max(
+            Pos2::new(layout.screen.max.x - PAD_X - w, layout.topbar.max.y + 8.0),
+            Pos2::new(layout.screen.max.x - PAD_X, layout.footer.min.y - 8.0),
+        );
+        painter.add(t.shadow.as_shape(rect, CornerRadius::same(20)));
+        painter.rect_filled(rect, CornerRadius::same(20), t.glass_strong);
+        painter.rect_stroke(
+            rect,
+            CornerRadius::same(20),
+            Stroke::new(1.0, t.glass_stroke),
+            StrokeKind::Inside,
+        );
+        let (title, body) = match kind {
+            DrawerKind::ExpandHelp => ("扩展黑白点 · 说明", expand_help_text()),
+            DrawerKind::Keys => ("快捷键与操作", keys_text()),
+        };
+        painter.text(
+            Pos2::new(rect.min.x + 18.0, rect.min.y + 24.0),
+            Align2::LEFT_CENTER,
+            title,
+            widgets::bold(15.0),
+            t.text_primary,
+        );
+        let close = Rect::from_min_size(
+            Pos2::new(rect.max.x - 40.0, rect.min.y + 10.0),
+            Vec2::splat(28.0),
+        );
+        if widgets::circle_icon_button(
+            ui,
+            painter,
+            t,
+            &mut self.hits,
+            "drawer.close",
+            close,
+            Icon::X,
+            Some("关闭（Esc）"),
+            true,
+        ) {
+            self.drawer = None;
+        }
+        let body_rect = Rect::from_min_max(
+            Pos2::new(rect.min.x + 18.0, rect.min.y + 46.0),
+            Pos2::new(rect.max.x - 18.0, rect.max.y - 14.0),
+        );
+        let lines = wrap_lines(&ctx, &body, 11.8, body_rect.width());
+        let line_h = 18.0_f32;
+        let total_h = lines.len() as f32 * line_h;
+        let max_scroll = (total_h - body_rect.height()).max(0.0);
+        if let Some(pos) = ctx.input(|i| i.pointer.hover_pos()) {
+            if body_rect.contains(pos) {
+                let dy = Self::wheel_dy(&ctx);
+                if dy != 0.0 {
+                    self.drawer_scroll = (self.drawer_scroll + dy * 24.0).clamp(0.0, max_scroll);
+                }
+            }
+        }
+        self.drawer_scroll = self.drawer_scroll.clamp(0.0, max_scroll);
+        let clip = painter.with_clip_rect(body_rect);
+        let mut y = body_rect.min.y - self.drawer_scroll + 12.0;
+        for line in &lines {
+            if y > body_rect.min.y - 16.0 && y < body_rect.max.y + 16.0 {
+                clip.text(
+                    Pos2::new(body_rect.min.x, y),
+                    Align2::LEFT_CENTER,
+                    line,
+                    widgets::font(11.8),
+                    t.text_secondary,
+                );
+            }
+            y += line_h;
+        }
+    }
+
+    fn draw_modal(&mut self, ui: &Ui, painter: &egui::Painter, t: &Tokens, screen: Rect) {
+        let Some(notice) = self.modal.clone() else {
+            return;
+        };
+        let ctx = ui.ctx().clone();
+        painter.rect_filled(screen, CornerRadius::ZERO, Color32::from_black_alpha(110));
+        let w = 520.0_f32.min(screen.width() - 80.0);
+        let lines = {
+            let mut out = Vec::new();
+            for raw in &notice.lines {
+                out.extend(wrap_lines(&ctx, raw, 12.5, w - 44.0));
+            }
+            out
+        };
+        let h = (92.0 + lines.len() as f32 * 20.0).min(screen.height() - 120.0);
+        let rect = Rect::from_center_size(screen.center(), Vec2::new(w, h));
+        painter.add(t.shadow.as_shape(rect, CornerRadius::same(18)));
+        painter.rect_filled(rect, CornerRadius::same(18), t.glass_strong);
+        painter.rect_stroke(
+            rect,
+            CornerRadius::same(18),
+            Stroke::new(1.0, t.glass_stroke),
+            StrokeKind::Inside,
+        );
+        painter.text(
+            Pos2::new(rect.min.x + 22.0, rect.min.y + 28.0),
+            Align2::LEFT_CENTER,
+            &notice.title,
+            widgets::bold(16.0),
+            t.text_primary,
+        );
+        let clip = painter.with_clip_rect(rect.shrink(10.0));
+        let mut y = rect.min.y + 62.0;
+        let max_lines = ((rect.max.y - 76.0 - y) / 20.0).max(0.0) as usize;
+        for line in lines.iter().take(max_lines) {
+            clip.text(
+                Pos2::new(rect.min.x + 22.0, y),
+                Align2::LEFT_CENTER,
+                line,
+                widgets::font(12.5),
+                t.text_secondary,
+            );
+            y += 20.0;
+        }
+        let ok_rect = Rect::from_min_size(
+            Pos2::new(rect.max.x - 22.0 - 92.0, rect.max.y - 22.0 - 34.0),
+            Vec2::new(92.0, 34.0),
+        );
+        if widgets::pill_button(
+            ui,
+            painter,
+            t,
+            &mut self.hits,
+            ok_rect,
+            PillSpec {
+                id: "modal.ok",
+                label: "知道了",
+                kind: PillKind::Primary,
+                enabled: true,
+                tooltip: None,
+            },
+        ) {
+            self.modal = None;
+        }
+    }
+
+    fn draw_toast(&self, painter: &egui::Painter, t: &Tokens, layout: Layout) {
+        let Some(toast) = &self.toast else { return };
+        let ctx = painter.ctx();
+        let text = widgets::fit_text(ctx, &toast.text, 12.5, layout.screen.width() - 160.0);
+        let w = widgets::text_width(ctx, &text, 12.5) + 44.0;
+        let h = 36.0;
+        let rect = Rect::from_center_size(
+            Pos2::new(layout.screen.center().x, layout.footer.min.y - 26.0),
+            Vec2::new(w, h),
+        );
+        painter.add(t.shadow.as_shape(rect, CornerRadius::same(255)));
+        painter.rect_filled(rect, CornerRadius::same(255), t.glass_strong);
+        painter.rect_stroke(
+            rect,
+            CornerRadius::same(255),
+            Stroke::new(1.0, t.glass_stroke),
+            StrokeKind::Inside,
+        );
+        let dot = widgets::tone_fg(t, toast.tone);
+        painter.circle_filled(Pos2::new(rect.min.x + 18.0, rect.center().y), 4.0, dot);
+        painter.text(
+            Pos2::new(rect.min.x + 28.0, rect.center().y),
+            Align2::LEFT_CENTER,
+            &text,
+            widgets::font(12.5),
+            t.text_primary,
+        );
+    }
+
+    // ---------- export placeholders (N15 wires the real flow) ----------
+
+    pub fn on_save_one(&mut self) {
+        if self.items.is_empty() {
+            return;
+        }
+        self.show_toast("导出流程将在 N15 接入", Tone::Info);
+    }
+
+    pub fn on_export_all(&mut self) {
+        if self.items.is_empty() {
+            return;
+        }
+        self.show_toast("导出流程将在 N15 接入", Tone::Info);
+    }
+}
+
+// ---------- text helpers & static help content ----------
+
+/// Greedy line wrapping for mixed CJK/Latin text using measured glyph widths.
+pub fn wrap_lines(ctx: &egui::Context, text: &str, size: f32, max_w: f32) -> Vec<String> {
+    let mut out = Vec::new();
+    for para in text.split('\n') {
+        if para.is_empty() {
+            out.push(String::new());
+            continue;
+        }
+        let mut cur = String::new();
+        for ch in para.chars() {
+            let mut trial = cur.clone();
+            trial.push(ch);
+            if !cur.is_empty() && widgets::text_width(ctx, &trial, size) > max_w {
+                out.push(cur);
+                cur = ch.to_string();
+            } else {
+                cur = trial;
+            }
+        }
+        if !cur.is_empty() {
+            out.push(cur);
+        }
+    }
+    out
+}
+
+fn expand_help_text() -> String {
+    [
+        "【它做什么】",
+        "相机直出、扫描件、网图，像素其实大多没跑满 0–255：暗部停在 20 上下，高光只到 235 左右。墨水屏的 16 级灰阶是固定铺在 0–255 上的，图只占了中间一段，等于把 16 级用成了 13 级。",
+        "",
+        "这个滑块把每张图自己的黑点 / 白点线性拉到 0 和 255。强度 0 = 完全不动，100 = 拉满，中间值是插值，所以它调的是「渐变程度」而不是开关。黑点白点是每张图各自按直方图算的（各裁掉两端 0.5% 的极端像素），不是全局统一参数。",
+        "",
+        "【各代面板建议值】",
+        "Carta 1.0 及以前（Pearl / 早期，10–15:1）　80",
+        "Carta 1.2（15:1，2016–2021 主力）　60–70",
+        "Carta 1000　50–60",
+        "Carta 1200（≈17:1，2021–2024 主力）　30–40",
+        "Carta 1300（≈20:1，2023 至今）　10–20",
+        "彩色 Kaleido 3（彩膜拉低反射率）　40–60",
+        "",
+        "老屏要拉得更狠，是因为面板对比度低、白态本来就发灰，16 级之间已经很挤，图再浪费一截就真糊成一片。新屏（1300）自带余量，轻推一点就够，拉过头反而削掉高光。",
+        "",
+        "【两个提醒】",
+        "· 拉得越狠，16 级之间每级跳变越大。设备 256 级抖动如果是关着的，会出现更明显的色带——别盲拉，看着预览调。",
+        "· 它不会凭空增加对比度，只是把图里已有的范围铺开。已经调过对比的图，拉满也几乎看不出变化。",
+        "",
+        "【快捷键】",
+        "拖动画面：移动构图　　滚轮：以指针为中心缩放",
+        "方向键：微调 1px（Shift 10px）　　A / D：上一张 / 下一张",
+        "Ctrl + O：添加图片　　Delete：从列表移除当前图",
+        "每张图的缩放与位置各自记住；「构图套用全部」把当前这张的构图中心与缩放复制给其余图片。",
+    ]
+    .join("\n")
+}
+
+fn keys_text() -> String {
+    [
+        "拖动画面　　移动构图",
+        "滚轮　　　　以指针为中心缩放（100%–500%）",
+        "方向键　　　微调 1px（按住 Shift 为 10px）",
+        "A / D　　　 上一张 / 下一张",
+        "Ctrl + O　　添加图片",
+        "Delete　　　从列表移除当前图",
+        "Esc　　　　 关闭弹层 / 取消编辑",
+        "",
+        "每张图的缩放与位置各自记住，切来切去不会丢。",
+        "「构图套用全部」把当前这张的构图中心与缩放复制给所有图，适合同一个系列批量出图。",
+    ]
+    .join("\n")
+}
+
+impl eframe::App for EsmApp {
+    fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
+        self.show(ui);
     }
 }

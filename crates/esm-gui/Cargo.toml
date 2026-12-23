@@ -22,6 +22,7 @@ serde_json.workspace = true
 rayon.workspace = true
 eframe.workspace = true
 egui_system_font_provider.workspace = true
+rfd.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 raw-window-handle.workspace = true

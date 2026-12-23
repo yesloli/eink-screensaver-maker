@@ -21,7 +21,7 @@ const HELP: &str = "\
 墨水屏阅读器屏保制作 · esm-gui（原生界面）
 
 USAGE:
-    esm-gui                        打开主窗口（N01 空窗口骨架；界面在 N11 起补齐）
+    esm-gui [图片或文件夹…]        打开主窗口；带路径则启动后直接载入
     esm-gui --gallery              打开 N02 设计画廊（主题 / 字体 / 控件陈列）
     esm-gui --selftest [报告文件]  无窗口自检（渲染链 / 编码回读 / 机型库 / 图标资源），
                                    报告默认写 selftest.txt，退出码 0 通过 / 1 失败
@@ -34,7 +34,7 @@ USAGE:
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
-        None => run_empty(),
+        None => run_app(),
         Some("--version") if args.len() == 1 => {
             write_stdout(&format!(
                 "esm-gui {}（{}）",
@@ -99,7 +99,7 @@ fn base_viewport(title: &str) -> eframe::egui::ViewportBuilder {
         .with_app_id("esm-gui")
 }
 
-fn run_empty() -> ExitCode {
+fn run_app() -> ExitCode {
     let options = eframe::NativeOptions {
         viewport: base_viewport(esm_core::APP_NAME),
         ..Default::default()

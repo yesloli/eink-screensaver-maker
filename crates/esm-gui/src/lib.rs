@@ -7,10 +7,12 @@
 //! - N09: headless `--selftest` covering render/encode/catalog/icon
 //!   ([`selftest`]).
 //! - N10: QA headless batch renderer for quality comparison ([`qa`]).
+//! - N11: application shell + state model ([`model`] + [`app`]).
 
 pub mod app;
 pub mod fonts;
 pub mod gallery;
+pub mod model;
 pub mod qa;
 pub mod selftest;
 pub mod theme;
