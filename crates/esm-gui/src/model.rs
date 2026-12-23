@@ -110,8 +110,19 @@ impl GalleryItem {
         self.clamp(new.0, new.1);
     }
 
-    /// Copy zoom + composition centre from `src` (`apply_to_all`).
-    pub fn copy_view_from(&mut self, src: &GalleryItem, ow: u32, oh: u32) {
+    /// Snapshot of the view fields used to copy a composition between items.
+    pub fn view(&self) -> ViewSnapshot {
+        ViewSnapshot {
+            iw: self.iw,
+            ih: self.ih,
+            zoom: self.zoom,
+            tx: self.tx,
+            ty: self.ty,
+        }
+    }
+
+    /// Copy zoom + composition centre from a snapshot (`apply_to_all`).
+    pub fn copy_view_from_snapshot(&mut self, src: &ViewSnapshot, ow: u32, oh: u32) {
         if ow == 0 || oh == 0 {
             return;
         }
@@ -125,6 +136,11 @@ impl GalleryItem {
         self.clamp(ow, oh);
     }
 
+    /// Copy zoom + composition centre from `src` (`apply_to_all`).
+    pub fn copy_view_from(&mut self, src: &GalleryItem, ow: u32, oh: u32) {
+        self.copy_view_from_snapshot(&src.view(), ow, oh);
+    }
+
     /// Whether the base cache is loaded.
     pub fn has_base(&self) -> bool {
         self.base.is_some()
@@ -134,6 +150,16 @@ impl GalleryItem {
     pub fn drop_base(&mut self) {
         self.base = None;
     }
+}
+
+/// Lightweight copy of an item's view fields (for `apply_to_all`).
+#[derive(Debug, Clone, Copy)]
+pub struct ViewSnapshot {
+    pub iw: u32,
+    pub ih: u32,
+    pub zoom: f64,
+    pub tx: f64,
+    pub ty: f64,
 }
 
 /// Normalized key for dedupe: canonical absolute path, `\\?\` stripped, `/`→`\`,

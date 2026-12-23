@@ -17,6 +17,7 @@ use eframe::egui::{
 use esm_core::catalog::{Catalog, Device};
 use esm_core::config::{self, Config};
 use esm_core::config_store;
+use esm_core::render::{build_lut, render_from_rgb, RenderParams, RenderedImage};
 
 use crate::model::{self, GalleryItem, InsertOutcome};
 use crate::theme::{self, ThemeMode, Tokens};
@@ -36,7 +37,7 @@ pub const STRIP_H: f32 = 82.0;
 pub const INFO_H: f32 = 22.0;
 pub const CARD_GAP: f32 = 12.0;
 pub const CARD1_H: f32 = 204.0;
-pub const CARD2_H: f32 = 104.0;
+pub const CARD2_H: f32 = 120.0;
 
 /// Thumbnail edge in the strip (= model::THUMB), plus gap between tiles.
 const THUMB_F: f32 = 62.0;
@@ -298,6 +299,7 @@ impl EsmApp {
         self.handle_edit_events(ctx);
         self.handle_shortcuts(ctx);
         self.handle_canvas_drag(ctx);
+        self.handle_canvas_wheel(ctx);
     }
 
     fn handle_dropped_files(&mut self, ctx: &egui::Context) {
@@ -330,8 +332,10 @@ impl EsmApp {
         if self.edit.is_some() {
             return;
         }
-        if self.dd_open && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
-            self.dd_open = false;
+        if self.dd_open {
+            if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+                self.dd_open = false;
+            }
             return;
         }
         let events = ctx.input(|i| i.events.clone());
@@ -451,6 +455,158 @@ impl EsmApp {
             }
             self.drag_last_out = Some(out_pos);
         }
+    }
+
+    // ---------- canvas wheel zoom (N13) ----------
+
+    fn handle_canvas_wheel(&mut self, ctx: &egui::Context) {
+        if self.modal.is_some() || self.drawer.is_some() || self.dd_open || self.edit.is_some() {
+            return;
+        }
+        let dy = Self::wheel_dy(ctx);
+        if dy == 0.0 || self.cur.is_none() {
+            return;
+        }
+        let canvas = self.canvas_rect;
+        if canvas.width() <= 1.0 || canvas.height() <= 1.0 {
+            return;
+        }
+        let Some(pos) = ctx.input(|i| i.pointer.hover_pos()) else {
+            return;
+        };
+        if !canvas.contains(pos) {
+            return;
+        }
+        let (ow, oh) = self.out_size();
+        let ax = (pos.x - canvas.min.x) as f64 * ow as f64 / canvas.width() as f64;
+        let ay = (pos.y - canvas.min.y) as f64 * oh as f64 / canvas.height() as f64;
+        let steps = if dy.abs() >= 1.0 { dy.signum() } else { dy };
+        if let Some(it) = self.cur_item_mut() {
+            let nxt = it.zoom * 1.1_f64.powf(steps as f64);
+            it.zoom_to(ow, oh, nxt, ax, ay);
+        }
+    }
+
+    // ---------- size changes / composition helpers (N13/N14) ----------
+
+    /// Reframe every item after the output size changed (`_after_size_change`).
+    pub fn after_size_change(&mut self, old: (u32, u32)) {
+        let new = self.out_size();
+        if old != new {
+            for it in self.items.iter_mut() {
+                it.reframe(old, new);
+            }
+        }
+    }
+
+    /// Apply a custom size (validated 100–8000). Returns false and sets the
+    /// inline warning when the text is invalid.
+    pub fn apply_custom_size_text(&mut self, text: &str) -> bool {
+        match esm_core::catalog::parse_custom_size(text) {
+            Some((w, h)) => {
+                let old = self.out_size();
+                self.config.custom = Some((w, h));
+                self.custom_text = format!("{w}x{h}");
+                self.custom_warn = None;
+                self.after_size_change(old);
+                true
+            }
+            None => {
+                self.custom_warn =
+                    Some("尺寸请写成「宽x高」，例如 1264x1680（100–8000）".to_owned());
+                false
+            }
+        }
+    }
+
+    /// Low-resolution hint shown under the custom row (old `_refresh_size_label`).
+    pub fn low_res_hint(&self) -> Option<String> {
+        if let Some(warn) = &self.custom_warn {
+            return Some(warn.clone());
+        }
+        if self.config.custom.is_some() {
+            let (ow, oh) = self.out_size();
+            if (ow as u64) * (oh as u64) < 600 * 800 {
+                return Some("该分辨率偏小，屏保会被放大，建议先确认设备实际像素".to_owned());
+            }
+        }
+        None
+    }
+
+    // ---------- preview texture (N13) ----------
+
+    /// Render (or reuse) the preview texture for the current item.
+    pub fn ensure_preview(&mut self, ctx: &egui::Context) -> bool {
+        let Some(cur) = self.cur else { return false };
+        if cur >= self.items.len() {
+            return false;
+        }
+        let (ow, oh) = self.out_size();
+        let key = {
+            let it = &self.items[cur];
+            format!(
+                "{}|{}x{}|{:.6}|{:.6}|{:.6}|{}|{}|{}|{}",
+                it.key,
+                ow,
+                oh,
+                it.zoom,
+                it.tx,
+                it.ty,
+                self.config.expand,
+                self.config.tone,
+                self.config.gray,
+                it.iw
+            )
+        };
+        if let Some(p) = &self.preview {
+            if p.key == key {
+                return true;
+            }
+        }
+        if self.items[cur].base.is_none() {
+            if let Err(err) = model::reload_base(&mut self.items[cur]) {
+                self.show_toast(format!("预览失败：{err}"), Tone::Danger);
+                return false;
+            }
+        }
+        let (base_rgb, lo, hi) = {
+            let base = self.items[cur].base.as_ref().expect("base loaded above");
+            (&base.rgb, base.lo, base.hi)
+        };
+        let lut = build_lut(lo, hi, self.config.expand, self.config.tone);
+        let k = (PREVIEW_MAX_SIDE / f64::from(ow.max(oh))).min(1.0);
+        let pw = ((f64::from(ow) * k).round() as u32).max(1);
+        let ph = ((f64::from(oh) * k).round() as u32).max(1);
+        let (zoom, tx, ty) = {
+            let it = &self.items[cur];
+            (it.zoom, it.tx * k, it.ty * k)
+        };
+        let params = RenderParams {
+            ow: pw,
+            oh: ph,
+            zoom,
+            tx,
+            ty,
+            gray: self.config.gray,
+            lut,
+        };
+        let rendered = render_from_rgb(base_rgb, &params);
+        let color = match rendered {
+            RenderedImage::Gray(g) => {
+                egui::ColorImage::from_gray([g.width() as usize, g.height() as usize], g.as_raw())
+            }
+            RenderedImage::Rgb(r) => {
+                egui::ColorImage::from_rgb([r.width() as usize, r.height() as usize], r.as_raw())
+            }
+        };
+        let tex = ctx.load_texture("esm-preview", color, TextureOptions::LINEAR);
+        self.preview = Some(PreviewTex {
+            key,
+            tex,
+            w: pw,
+            h: ph,
+        });
+        true
     }
 
     // ---------- gallery operations (N12) ----------
@@ -872,11 +1028,52 @@ impl EsmApp {
             self.draw_empty_stage(ui.ctx(), painter, t, rect);
             return;
         }
-        // N13 paints the real preview canvas here.
-        self.canvas_rect = Rect::NOTHING;
-        let _ = (ui, painter, t, rect);
+        let ctx = ui.ctx().clone();
+        let (ow, oh) = self.out_size();
+        let pad_x = 26.0_f32.min(rect.width() * 0.06);
+        let pad_y = 22.0_f32.min(rect.height() * 0.06);
+        let avail = Rect::from_min_max(
+            Pos2::new(rect.min.x + pad_x, rect.min.y + pad_y),
+            Pos2::new(rect.max.x - pad_x, rect.max.y - pad_y),
+        );
+        let (cw, ch) = model::fit_canvas(ow, oh, avail.width(), avail.height());
+        let canvas = Rect::from_center_size(avail.center(), Vec2::new(cw.max(40.0), ch.max(40.0)));
+        self.canvas_rect = canvas;
+        // Soft drop shadow + rounded frame behind the preview.
+        let radius = CornerRadius::same(10);
+        painter.add(
+            egui::Shadow {
+                offset: [0, 8],
+                blur: 22,
+                spread: 0,
+                color: Color32::from_black_alpha(if t.mode == ThemeMode::Dark { 90 } else { 46 }),
+            }
+            .as_shape(canvas, radius),
+        );
+        painter.rect_filled(canvas, radius, t.neutral_soft);
+        if self.ensure_preview(&ctx) {
+            if let Some(p) = &self.preview {
+                let uv = Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0));
+                painter.image(p.tex.id(), canvas, uv, Color32::WHITE);
+            }
+        }
+        painter.rect_stroke(
+            canvas,
+            radius,
+            Stroke::new(1.0, t.glass_stroke),
+            StrokeKind::Inside,
+        );
+        // Grab cursor hint while hovering the canvas.
+        if let Some(pos) = ctx.input(|i| i.pointer.hover_pos()) {
+            if canvas.contains(pos) {
+                ctx.set_cursor_icon(if ctx.input(|i| i.pointer.primary_down()) {
+                    CursorIcon::Grabbing
+                } else {
+                    CursorIcon::Grab
+                });
+            }
+        }
     }
-
     fn draw_empty_stage(
         &self,
         ctx: &egui::Context,
@@ -1234,17 +1431,141 @@ impl EsmApp {
 
     fn draw_card_crop(&mut self, ui: &Ui, painter: &egui::Painter, t: &Tokens, rect: Rect) {
         let inner = Self::card_frame(painter, t, rect, "构图", Icon::CircleTarget);
+        let has_item = self.cur.is_some();
+        let (ow, oh) = self.out_size();
+        let zoom_pct = self
+            .cur_item()
+            .map(|it| (it.zoom * 100.0).round() as i64)
+            .unwrap_or(100);
+
+        // Row 1: 缩放 slider.
+        let row1 = Rect::from_min_size(inner.min, Vec2::new(inner.width(), 26.0));
         painter.text(
-            Pos2::new(inner.min.x, inner.min.y + 8.0),
+            Pos2::new(row1.min.x, row1.center().y),
             Align2::LEFT_CENTER,
-            "拖动画面平移 · 滚轮以指针为中心缩放 · 方向键 1px（Shift 10px）",
+            "缩放",
             widgets::font(11.5),
             t.text_muted,
         );
-        // N13 draws the zoom slider and buttons here.
-        let _ = ui;
+        let slider_rect = Rect::from_min_size(
+            Pos2::new(row1.min.x + 36.0, row1.min.y),
+            Vec2::new((row1.width() - 36.0 - 46.0).max(60.0), 26.0),
+        );
+        if let Some(v) = widgets::slider(
+            ui,
+            painter,
+            t,
+            &mut self.hits,
+            "crop.zoom_slider",
+            slider_rect,
+            zoom_pct,
+            100,
+            500,
+            has_item,
+            Some("缩放 100%–500%（滚轮以指针为中心缩放）"),
+        ) {
+            let z = (v as f64 / 100.0).clamp(1.0, 5.0);
+            if let Some(it) = self.cur_item_mut() {
+                it.zoom_to(ow, oh, z, ow as f64 / 2.0, oh as f64 / 2.0);
+            }
+        }
+        painter.text(
+            Pos2::new(row1.max.x, row1.center().y),
+            Align2::RIGHT_CENTER,
+            format!("{zoom_pct}%"),
+            widgets::font(11.5),
+            t.text_primary,
+        );
+
+        // Row 2: 铺满 / 重置 / 构图套用全部.
+        let row2 = Rect::from_min_size(
+            Pos2::new(inner.min.x, row1.max.y + 8.0),
+            Vec2::new(inner.width(), 30.0),
+        );
+        let fit_rect = Rect::from_min_size(row2.min, Vec2::new(64.0, 30.0));
+        let reset_rect = Rect::from_min_size(
+            Pos2::new(fit_rect.max.x + 8.0, row2.min.y),
+            Vec2::new(64.0, 30.0),
+        );
+        let apply_rect = Rect::from_min_size(
+            Pos2::new(row2.max.x - 118.0, row2.min.y),
+            Vec2::new(118.0, 30.0),
+        );
+        if widgets::pill_button(
+            ui,
+            painter,
+            t,
+            &mut self.hits,
+            fit_rect,
+            PillSpec {
+                id: "crop.fit",
+                label: "铺满",
+                kind: PillKind::Ghost,
+                enabled: has_item,
+                tooltip: Some("缩放回到 100%，并在框内居中"),
+            },
+        ) {
+            if let Some(it) = self.cur_item_mut() {
+                it.fit(ow, oh);
+            }
+        }
+        if widgets::pill_button(
+            ui,
+            painter,
+            t,
+            &mut self.hits,
+            reset_rect,
+            PillSpec {
+                id: "crop.reset",
+                label: "重置",
+                kind: PillKind::Ghost,
+                enabled: has_item,
+                tooltip: Some("清掉已导出标记并恢复铺满居中"),
+            },
+        ) {
+            if let Some(it) = self.cur_item_mut() {
+                it.done = false;
+                it.fit(ow, oh);
+            }
+        }
+        if widgets::pill_button(
+            ui,
+            painter,
+            t,
+            &mut self.hits,
+            apply_rect,
+            PillSpec {
+                id: "crop.apply_all",
+                label: "构图套用全部",
+                kind: PillKind::Quiet,
+                enabled: has_item && self.items.len() >= 2,
+                tooltip: Some("把当前这张的缩放与构图中心复制给其余全部图片"),
+            },
+        ) {
+            self.apply_composition_to_all();
+        }
     }
 
+    pub fn apply_composition_to_all(&mut self) {
+        let Some(cur) = self.cur else { return };
+        if self.items.len() < 2 {
+            return;
+        }
+        let (ow, oh) = self.out_size();
+        let snap = self.items[cur].view();
+        let mut updated = 0usize;
+        for (i, it) in self.items.iter_mut().enumerate() {
+            if i == cur {
+                continue;
+            }
+            it.copy_view_from_snapshot(&snap, ow, oh);
+            updated += 1;
+        }
+        self.show_toast(
+            format!("已把当前构图套用到其余 {updated} 张"),
+            Tone::Success,
+        );
+    }
     fn draw_card_output(&mut self, ui: &Ui, painter: &egui::Painter, t: &Tokens, rect: Rect) {
         let inner = Self::card_frame(painter, t, rect, "灰度与输出", Icon::Sliders);
         let fmt = if self.config.fmt == config::FORMAT_JPG {
