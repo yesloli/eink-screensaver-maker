@@ -1,0 +1,2322 @@
+{
+ "meta": {
+  "generated_at": "2026-12-23 23:26:38",
+  "elapsed_s": 125.4,
+  "rust_render_s": 103.3,
+  "rust_exe": "D:\\#D盘workbuddy\\EinkScreensaverMakerRust\\target\\debug\\esm-gui.exe",
+  "rust_commit": "71a9505",
+  "python": "3.14.7",
+  "pillow": "12.3.0",
+  "images": [
+   {
+    "tag": "pink_bath",
+    "file": "S7H4P$THJ`ISF(5W(4LJW.png",
+    "size": [
+     1280,
+     876
+    ],
+    "mode": "RGB",
+    "lo": 117,
+    "hi": 254
+   },
+   {
+    "tag": "claw_machine",
+    "file": "[S7O_~}GUJ29SB@L7`R$M5D_tmb.jpg",
+    "size": [
+     1280,
+     1707
+    ],
+    "mode": "RGB",
+    "lo": 53,
+    "hi": 255
+   },
+   {
+    "tag": "santa_fox",
+    "file": "4035)Y$8)HQLG9BQ6B~R`BF.jpg",
+    "size": [
+     1097,
+     1920
+    ],
+    "mode": "RGB",
+    "lo": 23,
+    "hi": 255
+   },
+   {
+    "tag": "night_city",
+    "file": "QQ图片20260426233421.jpg",
+    "size": [
+     1280,
+     1871
+    ],
+    "mode": "RGB",
+    "lo": 15,
+    "hi": 248
+   },
+   {
+    "tag": "sakura",
+    "file": "QQ图片20260417230249.jpg",
+    "size": [
+     1280,
+     1725
+    ],
+    "mode": "RGB",
+    "lo": 60,
+    "hi": 255
+   },
+   {
+    "tag": "peach",
+    "file": "QQ图片20260401225229.png",
+    "size": [
+     1280,
+     1989
+    ],
+    "mode": "RGB",
+    "lo": 84,
+    "hi": 255
+   },
+   {
+    "tag": "pink_armor",
+    "file": "QQ图片20260226183549.jpg",
+    "size": [
+     2160,
+     3055
+    ],
+    "mode": "RGB",
+    "lo": 14,
+    "hi": 255
+   },
+   {
+    "tag": "rabbit_girl",
+    "file": "QQ图片20260220001216.jpg",
+    "size": [
+     1117,
+     1920
+    ],
+    "mode": "RGB",
+    "lo": 38,
+    "hi": 254
+   }
+  ],
+  "params": "默认 expand=40, tone=on；灰度 PNG 测 7 个目标尺寸（居中），彩色 PNG / 灰度 JPG / 彩色 JPG 测 1440x1920",
+  "tags": [
+   "pink_bath",
+   "claw_machine",
+   "santa_fox",
+   "night_city",
+   "sakura",
+   "peach",
+   "pink_armor",
+   "rabbit_girl"
+  ]
+ },
+ "records": [
+  {
+   "tag": "pink_bath",
+   "file": "S7H4P$THJ`ISF(5W(4LJW.png",
+   "target": "758x1024",
+   "ow": 758,
+   "oh": 1024,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 57.35206822763783,
+    "ssim": 0.9995277482180944,
+    "mae": 0.0767812579870224,
+    "max_abs": 6,
+    "pct_ge2": 0.021320755689313985,
+    "pct_ge5": 2.5766820580474933e-06,
+    "same16": 0.9955861436345647,
+    "max_bucket": 1,
+    "rust_min": 36,
+    "rust_max": 255,
+    "py_min": 36,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "pink_bath",
+   "file": "S7H4P$THJ`ISF(5W(4LJW.png",
+   "target": "1072x1448",
+   "ow": 1072,
+   "oh": 1448,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 57.377979038676514,
+    "ssim": 0.9994427437619963,
+    "mae": 0.07652346044778824,
+    "max_abs": 6,
+    "pct_ge2": 0.021147929207553394,
+    "pct_ge5": 6.442236332151398e-07,
+    "same16": 0.995679192092026,
+    "max_bucket": 1,
+    "rust_min": 36,
+    "rust_max": 255,
+    "py_min": 36,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "pink_bath",
+   "file": "S7H4P$THJ`ISF(5W(4LJW.png",
+   "target": "1264x1680",
+   "ow": 1264,
+   "oh": 1680,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 57.44939668502883,
+    "ssim": 0.9994282429757894,
+    "mae": 0.07527407258749008,
+    "max_abs": 5,
+    "pct_ge2": 0.020801781946955998,
+    "pct_ge5": 1.412748643761302e-06,
+    "same16": 0.9957838871308017,
+    "max_bucket": 1,
+    "rust_min": 37,
+    "rust_max": 255,
+    "py_min": 36,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "pink_bath",
+   "file": "S7H4P$THJ`ISF(5W(4LJW.png",
+   "target": "1440x1920",
+   "ow": 1440,
+   "oh": 1920,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 57.413946240750924,
+    "ssim": 0.9993774820151898,
+    "mae": 0.07576858997344971,
+    "max_abs": 6,
+    "pct_ge2": 0.021019241898148147,
+    "pct_ge5": 1.8084490740740741e-06,
+    "same16": 0.9956611689814815,
+    "max_bucket": 1,
+    "rust_min": 37,
+    "rust_max": 255,
+    "py_min": 37,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "pink_bath",
+   "file": "S7H4P$THJ`ISF(5W(4LJW.png",
+   "target": "1680x1264",
+   "ow": 1680,
+   "oh": 1264,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 57.596414750034405,
+    "ssim": 0.9994673298172206,
+    "mae": 0.0726882740855217,
+    "max_abs": 4,
+    "pct_ge2": 0.020162277727546717,
+    "pct_ge5": 0.0,
+    "same16": 0.995809787522604,
+    "max_bucket": 1,
+    "rust_min": 24,
+    "rust_max": 255,
+    "py_min": 25,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "pink_bath",
+   "file": "S7H4P$THJ`ISF(5W(4LJW.png",
+   "target": "1872x1404",
+   "ow": 1872,
+   "oh": 1404,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 57.58723626634409,
+    "ssim": 0.9994337098101949,
+    "mae": 0.07284589856863022,
+    "max_abs": 4,
+    "pct_ge2": 0.020210494435921787,
+    "pct_ge5": 0.0,
+    "same16": 0.9957835670976697,
+    "max_bucket": 1,
+    "rust_min": 25,
+    "rust_max": 255,
+    "py_min": 25,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "pink_bath",
+   "file": "S7H4P$THJ`ISF(5W(4LJW.png",
+   "target": "1920x2560",
+   "ow": 1920,
+   "oh": 2560,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 57.36209921458928,
+    "ssim": 0.9992618183928536,
+    "mae": 0.07670532166957855,
+    "max_abs": 5,
+    "pct_ge2": 0.021273396809895834,
+    "pct_ge5": 4.069010416666667e-07,
+    "same16": 0.9956557210286459,
+    "max_bucket": 1,
+    "rust_min": 35,
+    "rust_max": 255,
+    "py_min": 35,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "pink_bath",
+   "file": "S7H4P$THJ`ISF(5W(4LJW.png",
+   "target": "1440x1920",
+   "ow": 1440,
+   "oh": 1920,
+   "param": "color_png",
+   "gray": false,
+   "fmt": "png",
+   "metrics": {
+    "rgb_psnr": 57.36844287513851,
+    "channels": [
+     {
+      "psnr": 58.552416718714326,
+      "mae": 0.058259911835193634
+     },
+     {
+      "psnr": 56.56787938171433,
+      "mae": 0.09271484613418579
+     },
+     {
+      "psnr": 57.2140170255296,
+      "mae": 0.0794299766421318
+     }
+    ],
+    "luma_psnr": 60.31228916257074,
+    "luma_ssim": 0.9996779213985152,
+    "luma_mae": 0.07379131019115448,
+    "mae": 0.07680157572031021,
+    "max_abs": 7,
+    "pct_ge2": 0.021064332561728395,
+    "pct_ge5": 2.77295524691358e-06
+   }
+  },
+  {
+   "tag": "pink_bath",
+   "file": "S7H4P$THJ`ISF(5W(4LJW.png",
+   "target": "1440x1920",
+   "ow": 1440,
+   "oh": 1920,
+   "param": "gray_jpg",
+   "gray": true,
+   "fmt": "jpg",
+   "metrics": {
+    "psnr": 52.51234016992997,
+    "ssim": 0.9982080168242438,
+    "mae": 0.25481879711151123,
+    "max_abs": 9,
+    "pct_ge2": 0.03431423611111111,
+    "pct_ge5": 0.0003229890046296296,
+    "same16": 0.9862261284722222,
+    "max_bucket": 1,
+    "rust_min": 34,
+    "rust_max": 255,
+    "py_min": 34,
+    "py_max": 255
+   },
+   "encode": {
+    "rust_jpg_vs_png_psnr": 50.88326424774701,
+    "py_jpg_vs_png_psnr": 50.88076020847619,
+    "delta_py_minus_rust": -0.0025040392708177706,
+    "rust_jpg_bytes": 341820,
+    "py_jpg_bytes": 385149,
+    "rust_jpg_over_py_jpg": 0.8875006815544114
+   }
+  },
+  {
+   "tag": "pink_bath",
+   "file": "S7H4P$THJ`ISF(5W(4LJW.png",
+   "target": "1440x1920",
+   "ow": 1440,
+   "oh": 1920,
+   "param": "color_jpg",
+   "gray": false,
+   "fmt": "jpg",
+   "metrics": {
+    "rgb_psnr": 49.69769580979712,
+    "channels": [
+     {
+      "psnr": 49.3665945350806,
+      "mae": 0.3527980446815491
+     },
+     {
+      "psnr": 50.797553046772535,
+      "mae": 0.32900211215019226
+     },
+     {
+      "psnr": 49.11151188111872,
+      "mae": 0.3824385106563568
+     }
+    ],
+    "luma_psnr": 53.07722868731601,
+    "luma_ssim": 0.9983748737322048,
+    "luma_mae": 0.25789791345596313,
+    "mae": 0.3547462224960327,
+    "max_abs": 15,
+    "pct_ge2": 0.07498589409722223,
+    "pct_ge5": 0.0030811149691358027
+   },
+   "encode": {
+    "rust_jpg_vs_png_psnr": 45.96166916318104,
+    "py_jpg_vs_png_psnr": 45.96196010523479,
+    "delta_py_minus_rust": 0.00029094205374491366,
+    "rust_jpg_bytes": 595403,
+    "py_jpg_bytes": 595246,
+    "rust_jpg_over_py_jpg": 1.0002637564973138
+   }
+  },
+  {
+   "tag": "claw_machine",
+   "file": "[S7O_~}GUJ29SB@L7`R$M5D_tmb.jpg",
+   "target": "758x1024",
+   "ow": 758,
+   "oh": 1024,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 55.55741202981007,
+    "ssim": 0.9993187000365575,
+    "mae": 0.14369511604309082,
+    "max_abs": 4,
+    "pct_ge2": 0.018481252061345647,
+    "pct_ge5": 0.0,
+    "same16": 0.991478912434037,
+    "max_bucket": 1,
+    "rust_min": 10,
+    "rust_max": 255,
+    "py_min": 10,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "claw_machine",
+   "file": "[S7O_~}GUJ29SB@L7`R$M5D_tmb.jpg",
+   "target": "1072x1448",
+   "ow": 1072,
+   "oh": 1448,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 56.02346860143587,
+    "ssim": 0.999371887791955,
+    "mae": 0.12896455824375153,
+    "max_abs": 6,
+    "pct_ge2": 0.016594556567988784,
+    "pct_ge5": 3.865341799290839e-06,
+    "same16": 0.9924355260987878,
+    "max_bucket": 1,
+    "rust_min": 2,
+    "rust_max": 255,
+    "py_min": 1,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "claw_machine",
+   "file": "[S7O_~}GUJ29SB@L7`R$M5D_tmb.jpg",
+   "target": "1264x1680",
+   "ow": 1264,
+   "oh": 1680,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 56.57852114365248,
+    "ssim": 0.9994505300108997,
+    "mae": 0.11353601515293121,
+    "max_abs": 5,
+    "pct_ge2": 0.014588513411693791,
+    "pct_ge5": 4.709162145871007e-07,
+    "same16": 0.9932917985232067,
+    "max_bucket": 1,
+    "rust_min": 4,
+    "rust_max": 255,
+    "py_min": 4,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "claw_machine",
+   "file": "[S7O_~}GUJ29SB@L7`R$M5D_tmb.jpg",
+   "target": "1440x1920",
+   "ow": 1440,
+   "oh": 1920,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 56.68946183716095,
+    "ssim": 0.9994321064618998,
+    "mae": 0.11087130755186081,
+    "max_abs": 5,
+    "pct_ge2": 0.014136646412037037,
+    "pct_ge5": 7.233796296296296e-07,
+    "same16": 0.9934544994212963,
+    "max_bucket": 1,
+    "rust_min": 4,
+    "rust_max": 255,
+    "py_min": 4,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "claw_machine",
+   "file": "[S7O_~}GUJ29SB@L7`R$M5D_tmb.jpg",
+   "target": "1680x1264",
+   "ow": 1680,
+   "oh": 1264,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 56.69496958297995,
+    "ssim": 0.9994004353687734,
+    "mae": 0.11100248992443085,
+    "max_abs": 9,
+    "pct_ge2": 0.01392122513562387,
+    "pct_ge5": 2.825497287522604e-06,
+    "same16": 0.9935931849005425,
+    "max_bucket": 1,
+    "rust_min": 2,
+    "rust_max": 255,
+    "py_min": 1,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "claw_machine",
+   "file": "[S7O_~}GUJ29SB@L7`R$M5D_tmb.jpg",
+   "target": "1872x1404",
+   "ow": 1872,
+   "oh": 1404,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 56.68404501401575,
+    "ssim": 0.999356266919978,
+    "mae": 0.11115068197250366,
+    "max_abs": 8,
+    "pct_ge2": 0.014019011615165462,
+    "pct_ge5": 2.663330654783646e-06,
+    "same16": 0.993516692234641,
+    "max_bucket": 1,
+    "rust_min": 2,
+    "rust_max": 255,
+    "py_min": 2,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "claw_machine",
+   "file": "[S7O_~}GUJ29SB@L7`R$M5D_tmb.jpg",
+   "target": "1920x2560",
+   "ow": 1920,
+   "oh": 2560,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 57.05378916507756,
+    "ssim": 0.9992633856822113,
+    "mae": 0.1016959622502327,
+    "max_abs": 9,
+    "pct_ge2": 0.013079833984375,
+    "pct_ge5": 1.4241536458333334e-06,
+    "same16": 0.9939357503255208,
+    "max_bucket": 1,
+    "rust_min": 0,
+    "rust_max": 255,
+    "py_min": 0,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "claw_machine",
+   "file": "[S7O_~}GUJ29SB@L7`R$M5D_tmb.jpg",
+   "target": "1440x1920",
+   "ow": 1440,
+   "oh": 1920,
+   "param": "color_png",
+   "gray": false,
+   "fmt": "png",
+   "metrics": {
+    "rgb_psnr": 56.415226042284765,
+    "channels": [
+     {
+      "psnr": 56.582668622446505,
+      "mae": 0.11326497048139572
+     },
+     {
+      "psnr": 56.265053831640365,
+      "mae": 0.1229633241891861
+     },
+     {
+      "psnr": 56.403784533423945,
+      "mae": 0.11873191595077515
+     }
+    ],
+    "luma_psnr": 59.35837420622734,
+    "luma_ssim": 0.9996655911979567,
+    "luma_mae": 0.10718606412410736,
+    "mae": 0.11832007020711899,
+    "max_abs": 8,
+    "pct_ge2": 0.014799864969135802,
+    "pct_ge5": 5.4253472222222224e-06
+   }
+  },
+  {
+   "tag": "claw_machine",
+   "file": "[S7O_~}GUJ29SB@L7`R$M5D_tmb.jpg",
+   "target": "1440x1920",
+   "ow": 1440,
+   "oh": 1920,
+   "param": "gray_jpg",
+   "gray": true,
+   "fmt": "jpg",
+   "metrics": {
+    "psnr": 48.81125650648012,
+    "ssim": 0.997250235991041,
+    "mae": 0.48928675055503845,
+    "max_abs": 14,
+    "pct_ge2": 0.08984809027777778,
+    "pct_ge5": 0.0023433883101851853,
+    "same16": 0.9702766927083334,
+    "max_bucket": 1,
+    "rust_min": 2,
+    "rust_max": 255,
+    "py_min": 2,
+    "py_max": 255
+   },
+   "encode": {
+    "rust_jpg_vs_png_psnr": 45.71962556552297,
+    "py_jpg_vs_png_psnr": 45.72122096292794,
+    "delta_py_minus_rust": 0.0015953974049693898,
+    "rust_jpg_bytes": 650258,
+    "py_jpg_bytes": 693595,
+    "rust_jpg_over_py_jpg": 0.9375182923752334
+   }
+  },
+  {
+   "tag": "claw_machine",
+   "file": "[S7O_~}GUJ29SB@L7`R$M5D_tmb.jpg",
+   "target": "1440x1920",
+   "ow": 1440,
+   "oh": 1920,
+   "param": "color_jpg",
+   "gray": false,
+   "fmt": "jpg",
+   "metrics": {
+    "rgb_psnr": 47.33691843568973,
+    "channels": [
+     {
+      "psnr": 47.135016649868874,
+      "mae": 0.591007649898529
+     },
+     {
+      "psnr": 48.031651527293576,
+      "mae": 0.559794545173645
+     },
+     {
+      "psnr": 46.922036913376,
+      "mae": 0.618619441986084
+     }
+    ],
+    "luma_psnr": 49.22072884054707,
+    "luma_ssim": 0.99737614513682,
+    "luma_mae": 0.4887489974498749,
+    "mae": 0.5898072123527527,
+    "max_abs": 16,
+    "pct_ge2": 0.1301902488425926,
+    "pct_ge5": 0.005418233989197531
+   },
+   "encode": {
+    "rust_jpg_vs_png_psnr": 43.27395691986567,
+    "py_jpg_vs_png_psnr": 43.27286670835727,
+    "delta_py_minus_rust": -0.0010902115083979425,
+    "rust_jpg_bytes": 955102,
+    "py_jpg_bytes": 955045,
+    "rust_jpg_over_py_jpg": 1.000059683051584
+   }
+  },
+  {
+   "tag": "santa_fox",
+   "file": "4035)Y$8)HQLG9BQ6B~R`BF.jpg",
+   "target": "758x1024",
+   "ow": 758,
+   "oh": 1024,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 57.72334750182465,
+    "ssim": 0.9996667361941831,
+    "mae": 0.09227614104747772,
+    "max_abs": 4,
+    "pct_ge2": 0.008684706876649077,
+    "pct_ge5": 0.0,
+    "same16": 0.9950347336741425,
+    "max_bucket": 1,
+    "rust_min": 0,
+    "rust_max": 255,
+    "py_min": 0,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "santa_fox",
+   "file": "4035)Y$8)HQLG9BQ6B~R`BF.jpg",
+   "target": "1072x1448",
+   "ow": 1072,
+   "oh": 1448,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 58.39610528307928,
+    "ssim": 0.9996938940898563,
+    "mae": 0.07933807373046875,
+    "max_abs": 6,
+    "pct_ge2": 0.007223035375608147,
+    "pct_ge5": 4.5095654325059785e-06,
+    "same16": 0.995589000783376,
+    "max_bucket": 1,
+    "rust_min": 0,
+    "rust_max": 255,
+    "py_min": 0,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "santa_fox",
+   "file": "4035)Y$8)HQLG9BQ6B~R`BF.jpg",
+   "target": "1264x1680",
+   "ow": 1264,
+   "oh": 1680,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 58.44844571991943,
+    "ssim": 0.9996440129814902,
+    "mae": 0.07837788015604019,
+    "max_abs": 10,
+    "pct_ge2": 0.007158868294153104,
+    "pct_ge5": 1.8836648583484027e-06,
+    "same16": 0.9956242465340567,
+    "max_bucket": 1,
+    "rust_min": 0,
+    "rust_max": 255,
+    "py_min": 0,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "santa_fox",
+   "file": "4035)Y$8)HQLG9BQ6B~R`BF.jpg",
+   "target": "1440x1920",
+   "ow": 1440,
+   "oh": 1920,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 58.462920947334574,
+    "ssim": 0.9996109360858083,
+    "mae": 0.07806170731782913,
+    "max_abs": 8,
+    "pct_ge2": 0.0071571180555555555,
+    "pct_ge5": 4.701967592592593e-06,
+    "same16": 0.9956235532407407,
+    "max_bucket": 1,
+    "rust_min": 0,
+    "rust_max": 255,
+    "py_min": 0,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "santa_fox",
+   "file": "4035)Y$8)HQLG9BQ6B~R`BF.jpg",
+   "target": "1680x1264",
+   "ow": 1680,
+   "oh": 1264,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 58.46213162364983,
+    "ssim": 0.9995657857210533,
+    "mae": 0.07772189378738403,
+    "max_abs": 5,
+    "pct_ge2": 0.007329339963833635,
+    "pct_ge5": 3.7673297166968054e-06,
+    "same16": 0.9958286241711874,
+    "max_bucket": 1,
+    "rust_min": 0,
+    "rust_max": 255,
+    "py_min": 0,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "santa_fox",
+   "file": "4035)Y$8)HQLG9BQ6B~R`BF.jpg",
+   "target": "1872x1404",
+   "ow": 1872,
+   "oh": 1404,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 58.467736832823725,
+    "ssim": 0.999533809776975,
+    "mae": 0.07769430428743362,
+    "max_abs": 8,
+    "pct_ge2": 0.007297525994107191,
+    "pct_ge5": 1.9023790391311758e-06,
+    "same16": 0.9958162880171427,
+    "max_bucket": 1,
+    "rust_min": 0,
+    "rust_max": 255,
+    "py_min": 0,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "santa_fox",
+   "file": "4035)Y$8)HQLG9BQ6B~R`BF.jpg",
+   "target": "1920x2560",
+   "ow": 1920,
+   "oh": 2560,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 58.48041399429724,
+    "ssim": 0.9995153868192631,
+    "mae": 0.07777485996484756,
+    "max_abs": 9,
+    "pct_ge2": 0.007085367838541667,
+    "pct_ge5": 4.475911458333333e-06,
+    "same16": 0.9956807454427083,
+    "max_bucket": 1,
+    "rust_min": 0,
+    "rust_max": 255,
+    "py_min": 0,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "santa_fox",
+   "file": "4035)Y$8)HQLG9BQ6B~R`BF.jpg",
+   "target": "1440x1920",
+   "ow": 1440,
+   "oh": 1920,
+   "param": "color_png",
+   "gray": false,
+   "fmt": "png",
+   "metrics": {
+    "rgb_psnr": 58.09068272017843,
+    "channels": [
+     {
+      "psnr": 58.23177683868272,
+      "mae": 0.0833846926689148
+     },
+     {
+      "psnr": 58.09216157512658,
+      "mae": 0.08496925979852676
+     },
+     {
+      "psnr": 57.952596049189594,
+      "mae": 0.08769133687019348
+     }
+    ],
+    "luma_psnr": 61.12451513582482,
+    "luma_ssim": 0.9997881329179105,
+    "luma_mae": 0.07555083930492401,
+    "mae": 0.08534842729568481,
+    "max_abs": 12,
+    "pct_ge2": 0.007531949266975309,
+    "pct_ge5": 9.162808641975309e-06
+   }
+  },
+  {
+   "tag": "santa_fox",
+   "file": "4035)Y$8)HQLG9BQ6B~R`BF.jpg",
+   "target": "1440x1920",
+   "ow": 1440,
+   "oh": 1920,
+   "param": "gray_jpg",
+   "gray": true,
+   "fmt": "jpg",
+   "metrics": {
+    "psnr": 50.7662879953962,
+    "ssim": 0.998188798678618,
+    "mae": 0.3206101655960083,
+    "max_abs": 10,
+    "pct_ge2": 0.058156467013888886,
+    "pct_ge5": 0.0012496383101851852,
+    "same16": 0.9826982060185185,
+    "max_bucket": 1,
+    "rust_min": 0,
+    "rust_max": 255,
+    "py_min": 0,
+    "py_max": 255
+   },
+   "encode": {
+    "rust_jpg_vs_png_psnr": 47.912875444330055,
+    "py_jpg_vs_png_psnr": 47.91583763574898,
+    "delta_py_minus_rust": 0.00296219141892351,
+    "rust_jpg_bytes": 441779,
+    "py_jpg_bytes": 485204,
+    "rust_jpg_over_py_jpg": 0.9105015622294952
+   }
+  },
+  {
+   "tag": "santa_fox",
+   "file": "4035)Y$8)HQLG9BQ6B~R`BF.jpg",
+   "target": "1440x1920",
+   "ow": 1440,
+   "oh": 1920,
+   "param": "color_jpg",
+   "gray": false,
+   "fmt": "jpg",
+   "metrics": {
+    "rgb_psnr": 49.27207583885291,
+    "channels": [
+     {
+      "psnr": 49.1551234078694,
+      "mae": 0.3948940336704254
+     },
+     {
+      "psnr": 50.061115509503225,
+      "mae": 0.3644549250602722
+     },
+     {
+      "psnr": 48.707451732769286,
+      "mae": 0.4232107102870941
+     }
+    ],
+    "luma_psnr": 50.98446017514092,
+    "luma_ssim": 0.9982030915155922,
+    "luma_mae": 0.32781630754470825,
+    "mae": 0.3941865563392639,
+    "max_abs": 18,
+    "pct_ge2": 0.0874292293595679,
+    "pct_ge5": 0.0026947096836419755
+   },
+   "encode": {
+    "rust_jpg_vs_png_psnr": 45.47190683411182,
+    "py_jpg_vs_png_psnr": 45.475330180488896,
+    "delta_py_minus_rust": 0.0034233463770760864,
+    "rust_jpg_bytes": 651104,
+    "py_jpg_bytes": 650847,
+    "rust_jpg_over_py_jpg": 1.0003948700693097
+   }
+  },
+  {
+   "tag": "night_city",
+   "file": "QQ图片20260426233421.jpg",
+   "target": "758x1024",
+   "ow": 758,
+   "oh": 1024,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 55.95246178001279,
+    "ssim": 0.9994696513452225,
+    "mae": 0.13320544362068176,
+    "max_abs": 10,
+    "pct_ge2": 0.011709731612796833,
+    "pct_ge5": 0.00018423276715039577,
+    "same16": 0.992133389676781,
+    "max_bucket": 1,
+    "rust_min": 0,
+    "rust_max": 255,
+    "py_min": 0,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "night_city",
+   "file": "QQ图片20260426233421.jpg",
+   "target": "1072x1448",
+   "ow": 1072,
+   "oh": 1448,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 56.319034362348724,
+    "ssim": 0.9994879354557156,
+    "mae": 0.11937013268470764,
+    "max_abs": 16,
+    "pct_ge2": 0.010448663107116353,
+    "pct_ge5": 0.000207440009895275,
+    "same16": 0.9930056640141832,
+    "max_bucket": 1,
+    "rust_min": 0,
+    "rust_max": 255,
+    "py_min": 0,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "night_city",
+   "file": "QQ图片20260426233421.jpg",
+   "target": "1264x1680",
+   "ow": 1264,
+   "oh": 1680,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 56.77054847838744,
+    "ssim": 0.9995249137259259,
+    "mae": 0.10552526265382767,
+    "max_abs": 24,
+    "pct_ge2": 0.009391482067510549,
+    "pct_ge5": 0.00021850512356841472,
+    "same16": 0.9938658453887884,
+    "max_bucket": 2,
+    "rust_min": 0,
+    "rust_max": 255,
+    "py_min": 0,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "night_city",
+   "file": "QQ图片20260426233421.jpg",
+   "target": "1440x1920",
+   "ow": 1440,
+   "oh": 1920,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 56.752405998527394,
+    "ssim": 0.9994987419904279,
+    "mae": 0.10317527502775192,
+    "max_abs": 21,
+    "pct_ge2": 0.009172092013888888,
+    "pct_ge5": 0.00026077835648148146,
+    "same16": 0.9939402488425926,
+    "max_bucket": 2,
+    "rust_min": 0,
+    "rust_max": 255,
+    "py_min": 0,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "night_city",
+   "file": "QQ图片20260426233421.jpg",
+   "target": "1680x1264",
+   "ow": 1680,
+   "oh": 1264,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 56.45563336608408,
+    "ssim": 0.999426041606014,
+    "mae": 0.11022312194108963,
+    "max_abs": 21,
+    "pct_ge2": 0.009655666063893911,
+    "pct_ge5": 0.0002886716395418927,
+    "same16": 0.9936219107896324,
+    "max_bucket": 2,
+    "rust_min": 0,
+    "rust_max": 255,
+    "py_min": 0,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "night_city",
+   "file": "QQ图片20260426233421.jpg",
+   "target": "1872x1404",
+   "ow": 1872,
+   "oh": 1404,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 56.42494574045256,
+    "ssim": 0.9993795618167933,
+    "mae": 0.1108672246336937,
+    "max_abs": 26,
+    "pct_ge2": 0.009769096841746414,
+    "pct_ge5": 0.00028611780748532883,
+    "same16": 0.9935136484281784,
+    "max_bucket": 2,
+    "rust_min": 0,
+    "rust_max": 255,
+    "py_min": 0,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "night_city",
+   "file": "QQ图片20260426233421.jpg",
+   "target": "1920x2560",
+   "ow": 1920,
+   "oh": 2560,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 57.04895836868075,
+    "ssim": 0.9993790485284342,
+    "mae": 0.0958787053823471,
+    "max_abs": 30,
+    "pct_ge2": 0.008583780924479166,
+    "pct_ge5": 0.0002573649088541667,
+    "same16": 0.9943747965494791,
+    "max_bucket": 2,
+    "rust_min": 0,
+    "rust_max": 255,
+    "py_min": 0,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "night_city",
+   "file": "QQ图片20260426233421.jpg",
+   "target": "1440x1920",
+   "ow": 1440,
+   "oh": 1920,
+   "param": "color_png",
+   "gray": false,
+   "fmt": "png",
+   "metrics": {
+    "rgb_psnr": 56.50347738173813,
+    "channels": [
+     {
+      "psnr": 56.54779191208341,
+      "mae": 0.10738895833492279
+     },
+     {
+      "psnr": 56.35013352114963,
+      "mae": 0.11154332756996155
+     },
+     {
+      "psnr": 56.616940709120584,
+      "mae": 0.10928349196910858
+     }
+    ],
+    "luma_psnr": 58.57859727812709,
+    "luma_ssim": 0.9996792689428319,
+    "luma_mae": 0.10112808644771576,
+    "mae": 0.1094052642583847,
+    "max_abs": 22,
+    "pct_ge2": 0.009517144097222222,
+    "pct_ge5": 0.00027090567129629627
+   }
+  },
+  {
+   "tag": "night_city",
+   "file": "QQ图片20260426233421.jpg",
+   "target": "1440x1920",
+   "ow": 1440,
+   "oh": 1920,
+   "param": "gray_jpg",
+   "gray": true,
+   "fmt": "jpg",
+   "metrics": {
+    "psnr": 49.118849461224706,
+    "ssim": 0.9974457255075918,
+    "mae": 0.4424349069595337,
+    "max_abs": 27,
+    "pct_ge2": 0.07469401041666666,
+    "pct_ge5": 0.0032118055555555554,
+    "same16": 0.9741200086805556,
+    "max_bucket": 2,
+    "rust_min": 0,
+    "rust_max": 255,
+    "py_min": 0,
+    "py_max": 255
+   },
+   "encode": {
+    "rust_jpg_vs_png_psnr": 46.34573355092502,
+    "py_jpg_vs_png_psnr": 46.35068817997808,
+    "delta_py_minus_rust": 0.004954629053059989,
+    "rust_jpg_bytes": 582989,
+    "py_jpg_bytes": 626347,
+    "rust_jpg_over_py_jpg": 0.9307763907227145
+   }
+  },
+  {
+   "tag": "night_city",
+   "file": "QQ图片20260426233421.jpg",
+   "target": "1440x1920",
+   "ow": 1440,
+   "oh": 1920,
+   "param": "color_jpg",
+   "gray": false,
+   "fmt": "jpg",
+   "metrics": {
+    "rgb_psnr": 47.07960496638422,
+    "channels": [
+     {
+      "psnr": 47.07596294302619,
+      "mae": 0.5707269906997681
+     },
+     {
+      "psnr": 48.17516419713115,
+      "mae": 0.5217581987380981
+     },
+     {
+      "psnr": 46.20846704379008,
+      "mae": 0.6305400133132935
+     }
+    ],
+    "luma_psnr": 49.2945690158256,
+    "luma_ssim": 0.9974895366147785,
+    "luma_mae": 0.4557090997695923,
+    "mae": 0.5743417143821716,
+    "max_abs": 28,
+    "pct_ge2": 0.12305603780864198,
+    "pct_ge5": 0.008150800540123456
+   },
+   "encode": {
+    "rust_jpg_vs_png_psnr": 42.74996238346482,
+    "py_jpg_vs_png_psnr": 42.756265180430916,
+    "delta_py_minus_rust": 0.00630279696609648,
+    "rust_jpg_bytes": 888646,
+    "py_jpg_bytes": 888556,
+    "rust_jpg_over_py_jpg": 1.0001012879323306
+   }
+  },
+  {
+   "tag": "sakura",
+   "file": "QQ图片20260417230249.jpg",
+   "target": "758x1024",
+   "ow": 758,
+   "oh": 1024,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 55.65546681051667,
+    "ssim": 0.9992575487246509,
+    "mae": 0.13804186880588531,
+    "max_abs": 5,
+    "pct_ge2": 0.019291618568601582,
+    "pct_ge5": 1.2883410290237467e-06,
+    "same16": 0.9918808748350924,
+    "max_bucket": 1,
+    "rust_min": 11,
+    "rust_max": 255,
+    "py_min": 11,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "sakura",
+   "file": "QQ图片20260417230249.jpg",
+   "target": "1072x1448",
+   "ow": 1072,
+   "oh": 1448,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 56.03517810145063,
+    "ssim": 0.9993185139756963,
+    "mae": 0.12628522515296936,
+    "max_abs": 5,
+    "pct_ge2": 0.017711640347983837,
+    "pct_ge5": 1.2884472664302796e-06,
+    "same16": 0.9924754679640472,
+    "max_bucket": 1,
+    "rust_min": 6,
+    "rust_max": 255,
+    "py_min": 6,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "sakura",
+   "file": "QQ图片20260417230249.jpg",
+   "target": "1264x1680",
+   "ow": 1264,
+   "oh": 1680,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 56.61531247047458,
+    "ssim": 0.9993956159936462,
+    "mae": 0.11032106727361679,
+    "max_abs": 6,
+    "pct_ge2": 0.015509154611211573,
+    "pct_ge5": 2.825497287522604e-06,
+    "same16": 0.9934340152200121,
+    "max_bucket": 1,
+    "rust_min": 9,
+    "rust_max": 255,
+    "py_min": 9,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "sakura",
+   "file": "QQ图片20260417230249.jpg",
+   "target": "1440x1920",
+   "ow": 1440,
+   "oh": 1920,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 56.6497314277739,
+    "ssim": 0.9993559375000617,
+    "mae": 0.10934028029441833,
+    "max_abs": 9,
+    "pct_ge2": 0.015379050925925926,
+    "pct_ge5": 5.4253472222222224e-06,
+    "same16": 0.9935695167824075,
+    "max_bucket": 1,
+    "rust_min": 6,
+    "rust_max": 255,
+    "py_min": 7,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "sakura",
+   "file": "QQ图片20260417230249.jpg",
+   "target": "1680x1264",
+   "ow": 1680,
+   "oh": 1264,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 56.81412765694978,
+    "ssim": 0.9993364104793984,
+    "mae": 0.10533783584833145,
+    "max_abs": 6,
+    "pct_ge2": 0.014810314948764315,
+    "pct_ge5": 3.2964135021097047e-06,
+    "same16": 0.9939350700723327,
+    "max_bucket": 1,
+    "rust_min": 4,
+    "rust_max": 255,
+    "py_min": 4,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "sakura",
+   "file": "QQ图片20260417230249.jpg",
+   "target": "1872x1404",
+   "ow": 1872,
+   "oh": 1404,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 56.79779845076404,
+    "ssim": 0.9992968649693137,
+    "mae": 0.10573993623256683,
+    "max_abs": 9,
+    "pct_ge2": 0.014876604086005796,
+    "pct_ge5": 2.663330654783646e-06,
+    "same16": 0.9938926023327733,
+    "max_bucket": 1,
+    "rust_min": 6,
+    "rust_max": 255,
+    "py_min": 6,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "sakura",
+   "file": "QQ图片20260417230249.jpg",
+   "target": "1920x2560",
+   "ow": 1920,
+   "oh": 2560,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 57.08781151752732,
+    "ssim": 0.9992447786415349,
+    "mae": 0.09879781305789948,
+    "max_abs": 8,
+    "pct_ge2": 0.013927001953125,
+    "pct_ge5": 4.475911458333333e-06,
+    "same16": 0.9942018636067709,
+    "max_bucket": 1,
+    "rust_min": 5,
+    "rust_max": 255,
+    "py_min": 5,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "sakura",
+   "file": "QQ图片20260417230249.jpg",
+   "target": "1440x1920",
+   "ow": 1440,
+   "oh": 1920,
+   "param": "color_png",
+   "gray": false,
+   "fmt": "png",
+   "metrics": {
+    "rgb_psnr": 56.447841616409406,
+    "channels": [
+     {
+      "psnr": 56.93791845008072,
+      "mae": 0.10027597099542618
+     },
+     {
+      "psnr": 56.06781451384167,
+      "mae": 0.12509006261825562
+     },
+     {
+      "psnr": 56.38205571997783,
+      "mae": 0.1163179948925972
+     }
+    ],
+    "luma_psnr": 59.326205595995845,
+    "luma_ssim": 0.9996302039183683,
+    "luma_mae": 0.10511932522058487,
+    "mae": 0.11389467865228653,
+    "max_abs": 15,
+    "pct_ge2": 0.01596607349537037,
+    "pct_ge5": 2.7006172839506174e-05
+   }
+  },
+  {
+   "tag": "sakura",
+   "file": "QQ图片20260417230249.jpg",
+   "target": "1440x1920",
+   "ow": 1440,
+   "oh": 1920,
+   "param": "gray_jpg",
+   "gray": true,
+   "fmt": "jpg",
+   "metrics": {
+    "psnr": 48.85008117302243,
+    "ssim": 0.9969102838217816,
+    "mae": 0.4780244529247284,
+    "max_abs": 12,
+    "pct_ge2": 0.09044704861111111,
+    "pct_ge5": 0.0024110243055555556,
+    "same16": 0.9732071035879629,
+    "max_bucket": 1,
+    "rust_min": 1,
+    "rust_max": 255,
+    "py_min": 5,
+    "py_max": 255
+   },
+   "encode": {
+    "rust_jpg_vs_png_psnr": 45.79201564022831,
+    "py_jpg_vs_png_psnr": 45.79637959928432,
+    "delta_py_minus_rust": 0.004363959056014721,
+    "rust_jpg_bytes": 607769,
+    "py_jpg_bytes": 651215,
+    "rust_jpg_over_py_jpg": 0.9332847062798001
+   }
+  },
+  {
+   "tag": "sakura",
+   "file": "QQ图片20260417230249.jpg",
+   "target": "1440x1920",
+   "ow": 1440,
+   "oh": 1920,
+   "param": "color_jpg",
+   "gray": false,
+   "fmt": "jpg",
+   "metrics": {
+    "rgb_psnr": 47.56074344418443,
+    "channels": [
+     {
+      "psnr": 47.545070354782375,
+      "mae": 0.5431286096572876
+     },
+     {
+      "psnr": 48.1452569890077,
+      "mae": 0.5462731719017029
+     },
+     {
+      "psnr": 47.05961577644249,
+      "mae": 0.6024750471115112
+     }
+    ],
+    "luma_psnr": 49.37740412289461,
+    "luma_ssim": 0.9971207650842027,
+    "luma_mae": 0.47261175513267517,
+    "mae": 0.5639589428901672,
+    "max_abs": 15,
+    "pct_ge2": 0.1259499180169753,
+    "pct_ge5": 0.004879798418209877
+   },
+   "encode": {
+    "rust_jpg_vs_png_psnr": 43.47421669635713,
+    "py_jpg_vs_png_psnr": 43.47409479232721,
+    "delta_py_minus_rust": -0.00012190402992473537,
+    "rust_jpg_bytes": 900657,
+    "py_jpg_bytes": 900757,
+    "rust_jpg_over_py_jpg": 0.9998889822671375
+   }
+  },
+  {
+   "tag": "peach",
+   "file": "QQ图片20260401225229.png",
+   "target": "758x1024",
+   "ow": 758,
+   "oh": 1024,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 58.59299892729966,
+    "ssim": 0.9995004857967859,
+    "mae": 0.06466054916381836,
+    "max_abs": 6,
+    "pct_ge2": 0.012316540237467019,
+    "pct_ge5": 7.73004617414248e-06,
+    "same16": 0.9961066334102903,
+    "max_bucket": 1,
+    "rust_min": 0,
+    "rust_max": 255,
+    "py_min": 0,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "peach",
+   "file": "QQ图片20260401225229.png",
+   "target": "1072x1448",
+   "ow": 1072,
+   "oh": 1448,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 60.211079621066276,
+    "ssim": 0.9996947092076047,
+    "mae": 0.04483989626169205,
+    "max_abs": 5,
+    "pct_ge2": 0.008487002143976251,
+    "pct_ge5": 6.442236332151398e-07,
+    "same16": 0.9972459439680053,
+    "max_bucket": 1,
+    "rust_min": 0,
+    "rust_max": 255,
+    "py_min": 0,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "peach",
+   "file": "QQ图片20260401225229.png",
+   "target": "1264x1680",
+   "ow": 1264,
+   "oh": 1680,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 60.89208144824724,
+    "ssim": 0.9997469898376803,
+    "mae": 0.0382506400346756,
+    "max_abs": 6,
+    "pct_ge2": 0.007264824442435202,
+    "pct_ge5": 3.7673297166968054e-06,
+    "same16": 0.9976878013863774,
+    "max_bucket": 1,
+    "rust_min": 0,
+    "rust_max": 255,
+    "py_min": 0,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "peach",
+   "file": "QQ图片20260401225229.png",
+   "target": "1440x1920",
+   "ow": 1440,
+   "oh": 1920,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 60.908823206893445,
+    "ssim": 0.9997203097148728,
+    "mae": 0.038191188126802444,
+    "max_abs": 8,
+    "pct_ge2": 0.007186053240740741,
+    "pct_ge5": 3.2552083333333335e-06,
+    "same16": 0.9977546296296296,
+    "max_bucket": 1,
+    "rust_min": 0,
+    "rust_max": 255,
+    "py_min": 0,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "peach",
+   "file": "QQ图片20260401225229.png",
+   "target": "1680x1264",
+   "ow": 1680,
+   "oh": 1264,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 61.374351425678896,
+    "ssim": 0.9997154073782729,
+    "mae": 0.034139540046453476,
+    "max_abs": 7,
+    "pct_ge2": 0.006464266877637131,
+    "pct_ge5": 6.592827004219409e-06,
+    "same16": 0.9978394364074744,
+    "max_bucket": 1,
+    "rust_min": 0,
+    "rust_max": 255,
+    "py_min": 0,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "peach",
+   "file": "QQ图片20260401225229.png",
+   "target": "1872x1404",
+   "ow": 1872,
+   "oh": 1404,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 61.35266930499366,
+    "ssim": 0.9996953460871248,
+    "mae": 0.03436533734202385,
+    "max_abs": 9,
+    "pct_ge2": 0.006493961087978182,
+    "pct_ge5": 5.326661309567292e-06,
+    "same16": 0.9978183517179243,
+    "max_bucket": 1,
+    "rust_min": 0,
+    "rust_max": 255,
+    "py_min": 0,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "peach",
+   "file": "QQ图片20260401225229.png",
+   "target": "1920x2560",
+   "ow": 1920,
+   "oh": 2560,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 61.28294673100699,
+    "ssim": 0.9996823357615748,
+    "mae": 0.035018108785152435,
+    "max_abs": 8,
+    "pct_ge2": 0.006591796875,
+    "pct_ge5": 3.662109375e-06,
+    "same16": 0.9978936767578125,
+    "max_bucket": 1,
+    "rust_min": 0,
+    "rust_max": 255,
+    "py_min": 0,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "peach",
+   "file": "QQ图片20260401225229.png",
+   "target": "1440x1920",
+   "ow": 1440,
+   "oh": 1920,
+   "param": "color_png",
+   "gray": false,
+   "fmt": "png",
+   "metrics": {
+    "rgb_psnr": 60.47848076208528,
+    "channels": [
+     {
+      "psnr": 61.261154535828936,
+      "mae": 0.03533962741494179
+     },
+     {
+      "psnr": 60.303198089509635,
+      "mae": 0.04404441639780998
+     },
+     {
+      "psnr": 59.97187880172865,
+      "mae": 0.047393303364515305
+     }
+    ],
+    "luma_psnr": 63.73118566738883,
+    "luma_ssim": 0.9998543038274236,
+    "luma_mae": 0.037937287241220474,
+    "mae": 0.04225911572575569,
+    "max_abs": 9,
+    "pct_ge2": 0.007875916280864198,
+    "pct_ge5": 2.8935185185185184e-06
+   }
+  },
+  {
+   "tag": "peach",
+   "file": "QQ图片20260401225229.png",
+   "target": "1440x1920",
+   "ow": 1440,
+   "oh": 1920,
+   "param": "gray_jpg",
+   "gray": true,
+   "fmt": "jpg",
+   "metrics": {
+    "psnr": 53.66654500463084,
+    "ssim": 0.9988417771704563,
+    "mae": 0.18515335023403168,
+    "max_abs": 11,
+    "pct_ge2": 0.02420464409722222,
+    "pct_ge5": 0.0006123408564814815,
+    "same16": 0.989388744212963,
+    "max_bucket": 1,
+    "rust_min": 0,
+    "rust_max": 255,
+    "py_min": 0,
+    "py_max": 255
+   },
+   "encode": {
+    "rust_jpg_vs_png_psnr": 50.37538195736258,
+    "py_jpg_vs_png_psnr": 50.381050647510975,
+    "delta_py_minus_rust": 0.005668690148397104,
+    "rust_jpg_bytes": 300601,
+    "py_jpg_bytes": 343944,
+    "rust_jpg_over_py_jpg": 0.8739823924824972
+   }
+  },
+  {
+   "tag": "peach",
+   "file": "QQ图片20260401225229.png",
+   "target": "1440x1920",
+   "ow": 1440,
+   "oh": 1920,
+   "param": "color_jpg",
+   "gray": false,
+   "fmt": "jpg",
+   "metrics": {
+    "rgb_psnr": 51.59856785296314,
+    "channels": [
+     {
+      "psnr": 51.1897685077213,
+      "mae": 0.24844545125961304
+     },
+     {
+      "psnr": 52.49446854805211,
+      "mae": 0.23131799697875977
+     },
+     {
+      "psnr": 51.233477463585515,
+      "mae": 0.2648419439792633
+     }
+    ],
+    "luma_psnr": 53.98735317392817,
+    "luma_ssim": 0.9988387958560153,
+    "luma_mae": 0.1945115327835083,
+    "mae": 0.24820180237293243,
+    "max_abs": 21,
+    "pct_ge2": 0.047673008294753086,
+    "pct_ge5": 0.0016261574074074073
+   },
+   "encode": {
+    "rust_jpg_vs_png_psnr": 46.87128349086567,
+    "py_jpg_vs_png_psnr": 46.87059671220025,
+    "delta_py_minus_rust": -0.0006867786654183305,
+    "rust_jpg_bytes": 464765,
+    "py_jpg_bytes": 464714,
+    "rust_jpg_over_py_jpg": 1.00010974491838
+   }
+  },
+  {
+   "tag": "pink_armor",
+   "file": "QQ图片20260226183549.jpg",
+   "target": "758x1024",
+   "ow": 758,
+   "oh": 1024,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 56.846028693334674,
+    "ssim": 0.9996201494881486,
+    "mae": 0.11470744013786316,
+    "max_abs": 8,
+    "pct_ge2": 0.00870660867414248,
+    "pct_ge5": 2.705516160949868e-05,
+    "same16": 0.9931911176616095,
+    "max_bucket": 1,
+    "rust_min": 0,
+    "rust_max": 255,
+    "py_min": 0,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "pink_armor",
+   "file": "QQ图片20260226183549.jpg",
+   "target": "1072x1448",
+   "ow": 1072,
+   "oh": 1448,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 56.87503092298759,
+    "ssim": 0.999589556422534,
+    "mae": 0.11481482535600662,
+    "max_abs": 12,
+    "pct_ge2": 0.008507617300239136,
+    "pct_ge5": 2.190360352931475e-05,
+    "same16": 0.9930952110992002,
+    "max_bucket": 1,
+    "rust_min": 0,
+    "rust_max": 255,
+    "py_min": 0,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "pink_armor",
+   "file": "QQ图片20260226183549.jpg",
+   "target": "1264x1680",
+   "ow": 1264,
+   "oh": 1680,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 56.91894327041688,
+    "ssim": 0.9995814069216377,
+    "mae": 0.11382044851779938,
+    "max_abs": 10,
+    "pct_ge2": 0.00856784960819771,
+    "pct_ge5": 1.2714737793851718e-05,
+    "same16": 0.9932517706449668,
+    "max_bucket": 1,
+    "rust_min": 0,
+    "rust_max": 255,
+    "py_min": 0,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "pink_armor",
+   "file": "QQ图片20260226183549.jpg",
+   "target": "1440x1920",
+   "ow": 1440,
+   "oh": 1920,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 56.958675686744144,
+    "ssim": 0.9995963307651811,
+    "mae": 0.11294994503259659,
+    "max_abs": 9,
+    "pct_ge2": 0.008382523148148148,
+    "pct_ge5": 1.8446180555555556e-05,
+    "same16": 0.9933503327546296,
+    "max_bucket": 1,
+    "rust_min": 0,
+    "rust_max": 255,
+    "py_min": 0,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "pink_armor",
+   "file": "QQ图片20260226183549.jpg",
+   "target": "1680x1264",
+   "ow": 1680,
+   "oh": 1264,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 56.869040435213314,
+    "ssim": 0.9995318018636774,
+    "mae": 0.11463513225317001,
+    "max_abs": 10,
+    "pct_ge2": 0.00877411091018686,
+    "pct_ge5": 2.4958559373116336e-05,
+    "same16": 0.9932352885774564,
+    "max_bucket": 1,
+    "rust_min": 0,
+    "rust_max": 255,
+    "py_min": 0,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "pink_armor",
+   "file": "QQ图片20260226183549.jpg",
+   "target": "1872x1404",
+   "ow": 1872,
+   "oh": 1404,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 57.07372886596887,
+    "ssim": 0.9995596457195091,
+    "mae": 0.10887961834669113,
+    "max_abs": 10,
+    "pct_ge2": 0.008429821998198066,
+    "pct_ge5": 2.9677113010446345e-05,
+    "same16": 0.9935722417025836,
+    "max_bucket": 1,
+    "rust_min": 0,
+    "rust_max": 255,
+    "py_min": 0,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "pink_armor",
+   "file": "QQ图片20260226183549.jpg",
+   "target": "1920x2560",
+   "ow": 1920,
+   "oh": 2560,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 57.41138164739624,
+    "ssim": 0.9996079896945025,
+    "mae": 0.10098510980606079,
+    "max_abs": 16,
+    "pct_ge2": 0.007706095377604166,
+    "pct_ge5": 2.44140625e-05,
+    "same16": 0.9940348307291667,
+    "max_bucket": 1,
+    "rust_min": 0,
+    "rust_max": 255,
+    "py_min": 0,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "pink_armor",
+   "file": "QQ图片20260226183549.jpg",
+   "target": "1440x1920",
+   "ow": 1440,
+   "oh": 1920,
+   "param": "color_png",
+   "gray": false,
+   "fmt": "png",
+   "metrics": {
+    "rgb_psnr": 56.63466841851285,
+    "channels": [
+     {
+      "psnr": 56.70358557109573,
+      "mae": 0.12089337408542633
+     },
+     {
+      "psnr": 56.51414561462606,
+      "mae": 0.12297128140926361
+     },
+     {
+      "psnr": 56.68884193875825,
+      "mae": 0.12034360319375992
+     }
+    ],
+    "luma_psnr": 59.31221872764667,
+    "luma_ssim": 0.9997549384869392,
+    "luma_mae": 0.11210162937641144,
+    "mae": 0.12140275537967682,
+    "max_abs": 12,
+    "pct_ge2": 0.009030309606481482,
+    "pct_ge5": 2.845293209876543e-05
+   }
+  },
+  {
+   "tag": "pink_armor",
+   "file": "QQ图片20260226183549.jpg",
+   "target": "1440x1920",
+   "ow": 1440,
+   "oh": 1920,
+   "param": "gray_jpg",
+   "gray": true,
+   "fmt": "jpg",
+   "metrics": {
+    "psnr": 47.991283671668626,
+    "ssim": 0.9976091699075604,
+    "mae": 0.5188943147659302,
+    "max_abs": 14,
+    "pct_ge2": 0.10904839409722222,
+    "pct_ge5": 0.0045569299768518515,
+    "same16": 0.9688606770833333,
+    "max_bucket": 1,
+    "rust_min": 0,
+    "rust_max": 255,
+    "py_min": 0,
+    "py_max": 255
+   },
+   "encode": {
+    "rust_jpg_vs_png_psnr": 44.64531422037705,
+    "py_jpg_vs_png_psnr": 44.645603804359695,
+    "delta_py_minus_rust": 0.0002895839826422275,
+    "rust_jpg_bytes": 671474,
+    "py_jpg_bytes": 714821,
+    "rust_jpg_over_py_jpg": 0.9393596438828742
+   }
+  },
+  {
+   "tag": "pink_armor",
+   "file": "QQ图片20260226183549.jpg",
+   "target": "1440x1920",
+   "ow": 1440,
+   "oh": 1920,
+   "param": "color_jpg",
+   "gray": false,
+   "fmt": "jpg",
+   "metrics": {
+    "rgb_psnr": 46.77428817999403,
+    "channels": [
+     {
+      "psnr": 46.310172118776705,
+      "mae": 0.6443601846694946
+     },
+     {
+      "psnr": 47.3411737110949,
+      "mae": 0.5813212394714355
+     },
+     {
+      "psnr": 46.73286295309539,
+      "mae": 0.6208184957504272
+     }
+    ],
+    "luma_psnr": 48.151859218823894,
+    "luma_ssim": 0.9976080238966792,
+    "luma_mae": 0.5284793376922607,
+    "mae": 0.6154999732971191,
+    "max_abs": 14,
+    "pct_ge2": 0.14396134741512345,
+    "pct_ge5": 0.007809968171296296
+   },
+   "encode": {
+    "rust_jpg_vs_png_psnr": 42.775797069348194,
+    "py_jpg_vs_png_psnr": 42.77808964318821,
+    "delta_py_minus_rust": 0.002292573840016132,
+    "rust_jpg_bytes": 936294,
+    "py_jpg_bytes": 936477,
+    "rust_jpg_over_py_jpg": 0.9998045867650781
+   }
+  },
+  {
+   "tag": "rabbit_girl",
+   "file": "QQ图片20260220001216.jpg",
+   "target": "758x1024",
+   "ow": 758,
+   "oh": 1024,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 55.95303790456268,
+    "ssim": 0.999429780529362,
+    "mae": 0.13702794909477234,
+    "max_abs": 3,
+    "pct_ge2": 0.01402616878298153,
+    "pct_ge5": 0.0,
+    "same16": 0.991969770366095,
+    "max_bucket": 1,
+    "rust_min": 0,
+    "rust_max": 255,
+    "py_min": 0,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "rabbit_girl",
+   "file": "QQ图片20260220001216.jpg",
+   "target": "1072x1448",
+   "ow": 1072,
+   "oh": 1448,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 56.82049890893382,
+    "ssim": 0.9995177341285337,
+    "mae": 0.11187394708395004,
+    "max_abs": 4,
+    "pct_ge2": 0.011642409499464006,
+    "pct_ge5": 0.0,
+    "same16": 0.9935088026717243,
+    "max_bucket": 1,
+    "rust_min": 0,
+    "rust_max": 255,
+    "py_min": 0,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "rabbit_girl",
+   "file": "QQ图片20260220001216.jpg",
+   "target": "1264x1680",
+   "ow": 1264,
+   "oh": 1680,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 56.86896396692478,
+    "ssim": 0.999448540800111,
+    "mae": 0.11042561382055283,
+    "max_abs": 4,
+    "pct_ge2": 0.011630688667872213,
+    "pct_ge5": 0.0,
+    "same16": 0.993404347498493,
+    "max_bucket": 1,
+    "rust_min": 0,
+    "rust_max": 255,
+    "py_min": 0,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "rabbit_girl",
+   "file": "QQ图片20260220001216.jpg",
+   "target": "1440x1920",
+   "ow": 1440,
+   "oh": 1920,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 56.90016470106422,
+    "ssim": 0.9994042515247188,
+    "mae": 0.10987196117639542,
+    "max_abs": 3,
+    "pct_ge2": 0.011416015625,
+    "pct_ge5": 0.0,
+    "same16": 0.9935460069444444,
+    "max_bucket": 1,
+    "rust_min": 0,
+    "rust_max": 255,
+    "py_min": 0,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "rabbit_girl",
+   "file": "QQ图片20260220001216.jpg",
+   "target": "1680x1264",
+   "ow": 1680,
+   "oh": 1264,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 56.83072716923144,
+    "ssim": 0.9993405683663605,
+    "mae": 0.11146587133407593,
+    "max_abs": 3,
+    "pct_ge2": 0.01168814044605184,
+    "pct_ge5": 0.0,
+    "same16": 0.9934971179927667,
+    "max_bucket": 1,
+    "rust_min": 0,
+    "rust_max": 255,
+    "py_min": 0,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "rabbit_girl",
+   "file": "QQ图片20260220001216.jpg",
+   "target": "1872x1404",
+   "ow": 1872,
+   "oh": 1404,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 56.856878587838544,
+    "ssim": 0.9992939278714853,
+    "mae": 0.11092696338891983,
+    "max_abs": 3,
+    "pct_ge2": 0.011555050283682762,
+    "pct_ge5": 0.0,
+    "same16": 0.9934272804198018,
+    "max_bucket": 1,
+    "rust_min": 0,
+    "rust_max": 255,
+    "py_min": 0,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "rabbit_girl",
+   "file": "QQ图片20260220001216.jpg",
+   "target": "1920x2560",
+   "ow": 1920,
+   "oh": 2560,
+   "param": "default_gray_png",
+   "gray": true,
+   "fmt": "png",
+   "metrics": {
+    "psnr": 56.87820362344712,
+    "ssim": 0.9992693005614774,
+    "mae": 0.1103655993938446,
+    "max_abs": 5,
+    "pct_ge2": 0.011500244140625,
+    "pct_ge5": 4.069010416666667e-07,
+    "same16": 0.9935316975911458,
+    "max_bucket": 1,
+    "rust_min": 0,
+    "rust_max": 255,
+    "py_min": 0,
+    "py_max": 255
+   }
+  },
+  {
+   "tag": "rabbit_girl",
+   "file": "QQ图片20260220001216.jpg",
+   "target": "1440x1920",
+   "ow": 1440,
+   "oh": 1920,
+   "param": "color_png",
+   "gray": false,
+   "fmt": "png",
+   "metrics": {
+    "rgb_psnr": 56.52318346847473,
+    "channels": [
+     {
+      "psnr": 56.77024852541422,
+      "mae": 0.11313223093748093
+     },
+     {
+      "psnr": 56.42791486694237,
+      "mae": 0.12194227427244186
+     },
+     {
+      "psnr": 56.38166722398205,
+      "mae": 0.12353696674108505
+     }
+    ],
+    "luma_psnr": 59.642933787195545,
+    "luma_ssim": 0.9996843414785934,
+    "luma_mae": 0.10687056928873062,
+    "mae": 0.11953715980052948,
+    "max_abs": 10,
+    "pct_ge2": 0.012541956018518518,
+    "pct_ge5": 1.0850694444444444e-06
+   }
+  },
+  {
+   "tag": "rabbit_girl",
+   "file": "QQ图片20260220001216.jpg",
+   "target": "1440x1920",
+   "ow": 1440,
+   "oh": 1920,
+   "param": "gray_jpg",
+   "gray": true,
+   "fmt": "jpg",
+   "metrics": {
+    "psnr": 50.137704680570295,
+    "ssim": 0.9975380842748661,
+    "mae": 0.418334424495697,
+    "max_abs": 9,
+    "pct_ge2": 0.06307472511574073,
+    "pct_ge5": 0.0007591869212962963,
+    "same16": 0.9761234085648148,
+    "max_bucket": 1,
+    "rust_min": 0,
+    "rust_max": 255,
+    "py_min": 0,
+    "py_max": 255
+   },
+   "encode": {
+    "rust_jpg_vs_png_psnr": 47.6429734595503,
+    "py_jpg_vs_png_psnr": 47.64417112507949,
+    "delta_py_minus_rust": 0.001197665529190317,
+    "rust_jpg_bytes": 543168,
+    "py_jpg_bytes": 586539,
+    "rust_jpg_over_py_jpg": 0.926056067882954
+   }
+  },
+  {
+   "tag": "rabbit_girl",
+   "file": "QQ图片20260220001216.jpg",
+   "target": "1440x1920",
+   "ow": 1440,
+   "oh": 1920,
+   "param": "color_jpg",
+   "gray": false,
+   "fmt": "jpg",
+   "metrics": {
+    "rgb_psnr": 48.41144152742377,
+    "channels": [
+     {
+      "psnr": 48.33729813687232,
+      "mae": 0.5237196087837219
+     },
+     {
+      "psnr": 49.242883062958796,
+      "mae": 0.49132993817329407
+     },
+     {
+      "psnr": 47.77804232608314,
+      "mae": 0.5731050968170166
+     }
+    ],
+    "luma_psnr": 50.40943387714109,
+    "luma_ssim": 0.997603455300837,
+    "luma_mae": 0.43013712763786316,
+    "mae": 0.5293849110603333,
+    "max_abs": 11,
+    "pct_ge2": 0.1098291618441358,
+    "pct_ge5": 0.0019490258487654321
+   },
+   "encode": {
+    "rust_jpg_vs_png_psnr": 45.10099018935194,
+    "py_jpg_vs_png_psnr": 45.09723764908338,
+    "delta_py_minus_rust": -0.003752540268557425,
+    "rust_jpg_bytes": 818309,
+    "py_jpg_bytes": 818229,
+    "rust_jpg_over_py_jpg": 1.0000977721395843
+   }
+  }
+ ]
+}
