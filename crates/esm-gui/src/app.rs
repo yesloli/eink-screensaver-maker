@@ -36,7 +36,7 @@ pub const TOOLBAR_H: f32 = 38.0;
 pub const STRIP_H: f32 = 82.0;
 pub const INFO_H: f32 = 22.0;
 pub const CARD_GAP: f32 = 12.0;
-pub const CARD1_H: f32 = 204.0;
+pub const CARD1_H: f32 = 212.0;
 pub const CARD2_H: f32 = 120.0;
 
 /// Thumbnail edge in the strip (= model::THUMB), plus gap between tiles.
@@ -1683,7 +1683,7 @@ impl EsmApp {
             (None, _) => format!("比例 {:.3} : 1", ow as f64 / oh.max(1) as f64),
         };
         painter.text(
-            Pos2::new(inner.min.x, size_y + 30.0),
+            Pos2::new(inner.min.x, size_y + 36.0),
             Align2::LEFT_CENTER,
             widgets::fit_text(ui.ctx(), &sub, 10.8, inner_w),
             widgets::font(10.8),
@@ -1691,7 +1691,7 @@ impl EsmApp {
         );
         let seg_w = 116.0_f32;
         let seg_rect = Rect::from_min_size(
-            Pos2::new(inner.max.x - seg_w, size_y + 2.0),
+            Pos2::new(inner.max.x - seg_w, size_y - 2.0),
             Vec2::new(seg_w, 30.0),
         );
         let orient_idx = if self.config.orient == ORIENT_LANDSCAPE {
@@ -1721,7 +1721,7 @@ impl EsmApp {
         }
 
         // Row C: custom size input + apply.
-        let custom_y = size_y + 50.0;
+        let custom_y = size_y + 58.0;
         painter.text(
             Pos2::new(inner.min.x, custom_y + 15.0),
             Align2::LEFT_CENTER,
@@ -1842,7 +1842,7 @@ impl EsmApp {
         }
 
         // Row D: note / warning line.
-        let note_y = custom_y + 44.0;
+        let note_y = custom_y + 46.0;
         let line = if let Some(warn) = self.low_res_hint() {
             Some((warn, widgets::tone_fg(t, Tone::Warning)))
         } else if self.config.custom.is_none() {
@@ -2449,6 +2449,9 @@ impl EsmApp {
             if row.max.y < list_top {
                 idx += 1;
                 continue;
+            }
+            if row.max.y > list_bottom {
+                break;
             }
             let (brand, d) = matches[idx];
             let selected = self.config.custom.is_none()
