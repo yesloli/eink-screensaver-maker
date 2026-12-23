@@ -16,3 +16,4 @@ serde_json.workspace = true
 image.workspace = true
 fast_image_resize.workspace = true
 jpeg-encoder.workspace = true
+rayon.workspace = true
