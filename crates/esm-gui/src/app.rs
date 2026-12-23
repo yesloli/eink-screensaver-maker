@@ -199,6 +199,8 @@ pub struct EsmApp {
     pub geom_dirty_since: Option<Instant>,
     /// Last frame's screen size (physical/logical points) for geometry capture.
     pub last_screen: (f32, f32),
+    /// Number of files hovering over the window in the last frame (drag overlay).
+    pub drag_hover_count: usize,
 }
 
 impl Default for EsmApp {
@@ -275,6 +277,7 @@ impl EsmApp {
             last_export: None,
             geom_dirty_since: None,
             last_screen: (0.0, 0.0),
+            drag_hover_count: 0,
         }
     }
 
@@ -1411,6 +1414,8 @@ impl EsmApp {
         self.begin_frame(&ctx);
         self.tick_geometry(screen.size());
         self.hits.clear();
+        let hovered_files = ctx.input(|i| i.raw.hovered_files.clone());
+        self.drag_hover_count = hovered_files.len();
 
         let layout = self.compute_layout(screen);
         let mut t = theme::tokens(self.theme);
@@ -1442,6 +1447,77 @@ impl EsmApp {
             self.draw_export_overlay(ui, &painter, &t, screen);
         }
         self.draw_toast(&painter, &t, layout);
+        if !hovered_files.is_empty() && self.export.is_none() {
+            self.draw_drag_overlay(&ctx, &painter, &t, screen, &hovered_files);
+        }
+    }
+
+    /// Full-window hint shown while files are being dragged over the window.
+    fn draw_drag_overlay(
+        &self,
+        ctx: &egui::Context,
+        painter: &egui::Painter,
+        t: &Tokens,
+        screen: Rect,
+        files: &[egui::HoveredFile],
+    ) {
+        painter.rect_filled(screen, CornerRadius::ZERO, Color32::from_black_alpha(96));
+        let rect = Rect::from_center_size(
+            screen.center(),
+            Vec2::new(460.0_f32.min(screen.width() - 80.0), 214.0),
+        );
+        painter.add(t.shadow.as_shape(rect, CornerRadius::same(22)));
+        painter.rect_filled(rect, CornerRadius::same(22), t.glass_strong);
+        painter.rect_stroke(
+            rect,
+            CornerRadius::same(22),
+            Stroke::new(2.0, t.accent),
+            StrokeKind::Inside,
+        );
+        let c = rect.center();
+        painter.circle_filled(Pos2::new(c.x, rect.min.y + 66.0), 32.0, t.accent_soft);
+        widgets::draw_icon(
+            painter,
+            Icon::Plus,
+            Pos2::new(c.x, rect.min.y + 66.0),
+            30.0,
+            t.accent,
+        );
+        painter.text(
+            Pos2::new(c.x, rect.min.y + 122.0),
+            Align2::CENTER_CENTER,
+            "松开鼠标，把图片加入图库",
+            widgets::bold(18.0),
+            t.text_primary,
+        );
+        let names: Vec<String> = files
+            .iter()
+            .filter_map(|f| f.path.as_ref())
+            .filter_map(|p| p.file_name().map(|s| s.to_string_lossy().into_owned()))
+            .collect();
+        let sub = if names.is_empty() {
+            format!(
+                "{} 个文件 · 支持 PNG / JPG / WebP / BMP / GIF / TIFF",
+                files.len()
+            )
+        } else {
+            let first = &names[0];
+            if names.len() > 1 {
+                format!(
+                    "{first} 等 {} 个文件 · 支持拖入文件夹（取一层）",
+                    names.len()
+                )
+            } else {
+                format!("{first} · 支持 PNG / JPG / WebP / BMP / GIF / TIFF")
+            }
+        };
+        painter.text(
+            Pos2::new(c.x, rect.min.y + 152.0),
+            Align2::CENTER_CENTER,
+            widgets::fit_text(ctx, &sub, 12.5, rect.width() - 44.0),
+            widgets::font(12.5),
+            t.text_secondary,
+        );
     }
 
     // ---------- topbar ----------
@@ -1748,6 +1824,7 @@ impl EsmApp {
             );
             return;
         }
+        let interactive = !self.export_blocked();
         let inner_l = rect.min.x + 10.0;
         let inner_r = rect.max.x - 10.0;
         let view_w = (inner_r - inner_l).max(1.0);
@@ -1772,56 +1849,64 @@ impl EsmApp {
                 continue;
             }
             let selected = self.cur == Some(i);
-            let ring = r.expand(2.0);
+            let key = self.items[i].key.clone();
+            let name = self.items[i].name.clone();
+            let hit_rect = Rect::from_min_max(
+                Pos2::new(r.min.x.max(rect.min.x + 2.0), r.min.y),
+                Pos2::new(r.max.x.min(rect.max.x - 2.0), r.max.y),
+            );
+            let resp = if hit_rect.width() > 4.0 {
+                Some(widgets::hit(
+                    ui,
+                    &format!("strip.item.{i}"),
+                    hit_rect,
+                    &mut self.hits,
+                    &name,
+                    Some(&name),
+                    interactive,
+                ))
+            } else {
+                None
+            };
+            let hovered = resp
+                .as_ref()
+                .map(|r| r.hovered() && interactive)
+                .unwrap_or(false);
+            if let Some(r) = &resp {
+                if r.clicked() && interactive && self.cur != Some(i) {
+                    clicked_idx = Some(i);
+                }
+            }
+            let ring = r.expand(if hovered && !selected { 3.0 } else { 2.0 });
             clip.rect_filled(
                 ring,
                 CornerRadius::same(9),
                 if selected {
                     t.accent_soft
+                } else if hovered {
+                    t.neutral_soft
                 } else {
                     t.glass_strong
                 },
             );
-            let key = self.items[i].key.clone();
             if let Some(tex) = self.thumbnail_texture(&ctx, &key) {
                 let uv = Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0));
                 clip.image(tex.id(), r, uv, Color32::WHITE);
             } else {
                 clip.rect_filled(r, CornerRadius::same(7), t.neutral_soft);
             }
-            clip.rect_stroke(
-                ring,
-                CornerRadius::same(9),
-                Stroke::new(
-                    if selected { 2.0 } else { 1.0 },
-                    if selected { t.accent } else { t.input_stroke },
-                ),
-                StrokeKind::Inside,
-            );
+            let border = if selected {
+                Stroke::new(2.0, t.accent)
+            } else if hovered {
+                Stroke::new(1.6, widgets::mix_color(t.accent, t.glass_strong, 0.35))
+            } else {
+                Stroke::new(1.0, t.input_stroke)
+            };
+            clip.rect_stroke(ring, CornerRadius::same(9), border, StrokeKind::Inside);
             if self.items[i].done {
                 let c = Pos2::new(r.max.x - 9.0, r.max.y - 9.0);
                 clip.circle_filled(c, 7.0, t.success);
                 clip.circle_stroke(c, 7.0, Stroke::new(1.5, Color32::WHITE));
-            }
-            let hit_rect = Rect::from_min_max(
-                Pos2::new(r.min.x.max(rect.min.x + 2.0), r.min.y),
-                Pos2::new(r.max.x.min(rect.max.x - 2.0), r.max.y),
-            );
-            if hit_rect.width() > 4.0 {
-                let hit_id = format!("strip.item.{i}");
-                let name = self.items[i].name.clone();
-                let resp = widgets::hit(
-                    ui,
-                    &hit_id,
-                    hit_rect,
-                    &mut self.hits,
-                    &name,
-                    Some(&name),
-                    true,
-                );
-                if resp.clicked() && self.cur != Some(i) {
-                    clicked_idx = Some(i);
-                }
             }
         }
         if let Some(i) = clicked_idx {
@@ -1831,16 +1916,17 @@ impl EsmApp {
                 self.show_toast(err, Tone::Danger);
             }
         }
-        if let Some(pos) = ctx.input(|i| i.pointer.hover_pos()) {
-            if rect.contains(pos) {
-                let dy = Self::wheel_dy(&ctx);
-                if dy != 0.0 {
-                    self.strip_scroll = (self.strip_scroll + dy * 24.0).clamp(0.0, max_scroll);
+        if interactive {
+            if let Some(pos) = ctx.input(|i| i.pointer.hover_pos()) {
+                if rect.contains(pos) {
+                    let dy = Self::wheel_dy(&ctx);
+                    if dy != 0.0 {
+                        self.strip_scroll = (self.strip_scroll + dy * 24.0).clamp(0.0, max_scroll);
+                    }
                 }
             }
         }
     }
-
     fn thumbnail_texture(&mut self, ctx: &egui::Context, key: &str) -> Option<TextureHandle> {
         if let Some(t) = self.thumb_tex.get(key) {
             return Some(t.clone());
@@ -2622,6 +2708,8 @@ impl EsmApp {
                     .max(200.0),
             ),
         );
+        let appear = ctx.animate_bool_with_time(egui::Id::unique("esm.dd.pop"), true, 0.14);
+        let popup = popup.translate(Vec2::new(0.0, -(1.0 - appear) * 5.0));
         self.dd_rect_prev = anchor.union(popup);
         painter.add(t.shadow.as_shape(popup, CornerRadius::same(14)));
         painter.rect_filled(popup, CornerRadius::same(14), t.popup_fill);
@@ -2852,6 +2940,8 @@ impl EsmApp {
             Pos2::new(layout.screen.max.x - PAD_X - w, layout.topbar.max.y + 8.0),
             Pos2::new(layout.screen.max.x - PAD_X, layout.footer.min.y - 8.0),
         );
+        let appear = ctx.animate_bool_with_time(egui::Id::unique("esm.drawer"), true, 0.16);
+        let rect = rect.translate(Vec2::new((1.0 - appear) * 14.0, 0.0));
         painter.add(t.shadow.as_shape(rect, CornerRadius::same(20)));
         painter.rect_filled(rect, CornerRadius::same(20), t.glass_strong);
         painter.rect_stroke(
@@ -2926,7 +3016,9 @@ impl EsmApp {
             return;
         };
         let ctx = ui.ctx().clone();
-        painter.rect_filled(screen, CornerRadius::ZERO, Color32::from_black_alpha(110));
+        let appear = ctx.animate_bool_with_time(egui::Id::unique("esm.modal"), true, 0.16);
+        let dim = (110.0 * appear).round().clamp(0.0, 255.0) as u8;
+        painter.rect_filled(screen, CornerRadius::ZERO, Color32::from_black_alpha(dim));
         let w = 520.0_f32.min(screen.width() - 80.0);
         let lines = {
             let mut out = Vec::new();
@@ -2936,7 +3028,8 @@ impl EsmApp {
             out
         };
         let h = (92.0 + lines.len() as f32 * 20.0).min(screen.height() - 120.0);
-        let rect = Rect::from_center_size(screen.center(), Vec2::new(w, h));
+        let rect = Rect::from_center_size(screen.center(), Vec2::new(w, h))
+            .scale_from_center(0.985 + 0.015 * appear);
         painter.add(t.shadow.as_shape(rect, CornerRadius::same(18)));
         painter.rect_filled(rect, CornerRadius::same(18), t.glass_strong);
         painter.rect_stroke(
@@ -2993,8 +3086,12 @@ impl EsmApp {
         let text = widgets::fit_text(ctx, &toast.text, 12.5, layout.screen.width() - 160.0);
         let w = widgets::text_width(ctx, &text, 12.5) + 44.0;
         let h = 36.0;
+        let appear = ctx.animate_bool_with_time(egui::Id::unique("esm.toast"), true, 0.16);
         let rect = Rect::from_center_size(
-            Pos2::new(layout.screen.center().x, layout.footer.min.y - 26.0),
+            Pos2::new(
+                layout.screen.center().x,
+                layout.footer.min.y - 26.0 + (1.0 - appear) * 8.0,
+            ),
             Vec2::new(w, h),
         );
         painter.add(t.shadow.as_shape(rect, CornerRadius::same(255)));
@@ -3124,7 +3221,8 @@ impl EsmApp {
             t.text_primary,
         );
         let total = st.total.max(1);
-        let frac = (st.done as f32 / total as f32).clamp(0.0, 1.0);
+        let raw_frac = (st.done as f32 / total as f32).clamp(0.0, 1.0);
+        let frac = ctx.animate_value_with_time(egui::Id::unique("esm.export.frac"), raw_frac, 0.12);
         let count_text = format!("{} / {}", st.done, st.total);
         painter.text(
             Pos2::new(rect.max.x - 22.0, rect.min.y + 30.0),
