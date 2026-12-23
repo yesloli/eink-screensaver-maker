@@ -710,4 +710,23 @@ mod tests {
         let out = render_path(&fixtures().join("card.png"), &p).unwrap();
         assert_eq!(out.dimensions(), (100, 100));
     }
+
+    #[test]
+    fn fast_resizer_accepts_cover_boxes_for_selftest_shapes() {
+        for (sw, sh, ow, oh) in [
+            (1200u32, 1600u32, 1440u32, 1920u32),
+            (1920, 400, 1440, 1920),
+            (600, 4000, 1680, 1264),
+        ] {
+            let src = RgbImage::new(sw, sh);
+            let base = cover_box(sw, sh, ow, oh, 1.0, 0.0, 0.0);
+            let (tx, ty) = center_offsets(sw, sh, ow, oh, 1.0);
+            let cb = cover_box(sw, sh, ow, oh, 1.0, tx, ty);
+            assert!(
+                resize_rgb_fast(&src, ow, oh, Some(cb)).is_some(),
+                "{sw}x{sh} -> {ow}x{oh}"
+            );
+            let _ = base;
+        }
+    }
 }

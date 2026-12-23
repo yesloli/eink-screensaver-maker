@@ -2,9 +2,10 @@
 // debug builds keep the console for `cargo run` and diagnostics.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
-//! `esm-gui` binary: native window entry (N01 skeleton) and the `--gallery`
-//! design showcase (N02).
+//! `esm-gui` binary: native window entry (N01 skeleton), `--gallery` design
+//! showcase (N02), `--selftest [报告文件]` / `--version` (N09).
 
+use std::io::Write;
 use std::process::ExitCode;
 
 use esm_gui::{EsmApp, GalleryApp};
@@ -13,35 +14,77 @@ const WINDOW_W: f32 = 1280.0;
 const WINDOW_H: f32 = 860.0;
 const MIN_W: f32 = 1040.0;
 const MIN_H: f32 = 720.0;
+/// `--selftest` 未给路径时的默认报告文件（旧版同名 `selftest.txt`）。
+const DEFAULT_SELFTEST_REPORT: &str = "selftest.txt";
 
 const HELP: &str = "\
 墨水屏阅读器屏保制作 · esm-gui（原生界面）
 
 USAGE:
-    esm-gui              打开主窗口（N01 空窗口骨架；界面在 N11 起补齐）
-    esm-gui --gallery    打开 N02 设计画廊（主题 / 字体 / 控件陈列）
-    esm-gui --version    打印版本
-    esm-gui -h | --help  打印本帮助
+    esm-gui                        打开主窗口（N01 空窗口骨架；界面在 N11 起补齐）
+    esm-gui --gallery              打开 N02 设计画廊（主题 / 字体 / 控件陈列）
+    esm-gui --selftest [报告文件]  无窗口自检（渲染链 / 编码回读 / 机型库 / 图标资源），
+                                   报告默认写 selftest.txt，退出码 0 通过 / 1 失败
+    esm-gui --version              打印名称与版本
+    esm-gui -h | --help            打印本帮助
 ";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
-        Some("--version") => {
-            println!("esm-gui {}", esm_core::APP_VERSION);
+        None => run_empty(),
+        Some("--version") if args.len() == 1 => {
+            write_stdout(&format!(
+                "esm-gui {}（{}）",
+                esm_core::APP_VERSION,
+                esm_core::APP_NAME
+            ));
             ExitCode::SUCCESS
         }
-        Some("-h" | "--help") => {
-            print!("{HELP}");
+        Some("-h" | "--help") if args.len() == 1 => {
+            write_stdout(HELP);
             ExitCode::SUCCESS
         }
         Some("--gallery") if args.len() == 1 => run_gallery(),
+        Some("--selftest") => {
+            // Old Python CLI: optional next arg is the report path unless it
+            // starts with '-'; anything else falls back to selftest.txt.
+            let out = args
+                .get(1)
+                .filter(|a| !a.starts_with('-'))
+                .cloned()
+                .unwrap_or_else(|| DEFAULT_SELFTEST_REPORT.to_owned());
+            run_selftest(&out)
+        }
         Some(other) => {
             eprintln!("未知参数：{other}");
             eprint!("{HELP}");
             ExitCode::from(2)
         }
-        None => run_empty(),
+    }
+}
+
+/// Write to stdout ignoring errors (release builds have no console window).
+fn write_stdout(text: &str) {
+    let mut out = std::io::stdout();
+    let _ = out.write_all(text.as_bytes());
+    if !text.ends_with('\n') {
+        let _ = out.write_all(b"\n");
+    }
+    let _ = out.flush();
+}
+
+fn run_selftest(report_path: &str) -> ExitCode {
+    let outcome = esm_gui::selftest::run();
+    // Report file first (UTF-8, trailing newline), then echo to stdout.
+    if let Err(err) = std::fs::write(report_path, format!("{}\n", outcome.text).as_bytes()) {
+        eprintln!("报告写入失败（{report_path}）：{err}");
+    }
+    write_stdout(&outcome.text);
+    if outcome.ok {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(1)
     }
 }
 

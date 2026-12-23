@@ -16,6 +16,7 @@ path = "src/main.rs"
 
 [dependencies]
 esm-core = { path = "../esm-core" }
+image.workspace = true
 eframe.workspace = true
 egui_system_font_provider.workspace = true
 

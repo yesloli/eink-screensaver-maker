@@ -1,28 +1,24 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Generate N05/N06 image fixtures and a preliminary Python golden baseline.
+"""Generate N05/N06 input image fixtures (golden baseline lives in gen_golden.py).
 
 Run with the user's Python 3.14 (Pillow required):
 
     "C:/Users/yeslo/AppData/Local/Programs/Python/Python314/python.exe" tools/gen_fixtures.py
 
-Outputs: fixtures/images/* (formats, orientations, alpha, big, bad) and
-fixtures/golden/*.png + manifest.json (old crop_studio renderer, Pillow LANCZOS).
+Outputs: fixtures/images/* (formats, orientations, alpha, big, bad).
+Run tools/gen_golden.py afterwards for the reference outputs.
 """
 from __future__ import annotations
 
-import json
 import math
 import random
-import sys
 from pathlib import Path
 
 from PIL import Image, ImageOps
 
 ROOT = Path(__file__).resolve().parent.parent
 IMG = ROOT / "fixtures" / "images"
-GOLD = ROOT / "fixtures" / "golden"
-OLD_REPO = Path(r"C:\Users\yeslo\Desktop\workbuddy自制程序\墨水屏阅读器屏保制作")
 
 
 def rgb_card(w: int, h: int) -> Image.Image:
@@ -107,7 +103,6 @@ def build_base(im: Image.Image, max_base: int = 2600) -> Image.Image:
 
 def main() -> int:
     IMG.mkdir(parents=True, exist_ok=True)
-    GOLD.mkdir(parents=True, exist_ok=True)
 
     card = rgb_card(320, 240)
     card.save(IMG / "card.png")
@@ -179,77 +174,6 @@ def main() -> int:
     good = (IMG / "card.png").read_bytes()
     (IMG / "truncated.png").write_bytes(good[:40])
 
-    # Preliminary golden baseline via the old Python renderer (crop_studio.py).
-    sys.path.insert(0, str(OLD_REPO))
-    sys.dont_write_bytecode = True
-    import crop_studio as cs
-
-    manifest = {"golden": []}
-
-    def case(name, golden_src, ow, oh, zoom, cx, cy, expand, tone, gray, source=None):
-        src = IMG / golden_src
-        with Image.open(src) as im:
-            im_t = ImageOps.exif_transpose(im).convert("RGB")
-            iw, ih = im_t.size
-        base = build_base(Image.open(src), cs.MAX_BASE)
-        lo, hi = cs.level_points(base)
-        lut = cs.build_lut(lo, hi, expand, tone)
-        s = cs.cover_scale(iw, ih, ow, oh) * zoom
-        tx = (ow - iw * s) / 2.0 + cx
-        ty = (oh - ih * s) / 2.0 + cy
-        out = cs.render_crop(str(src), iw, ih, ow, oh, zoom, tx, ty, lut, gray)
-        out.save(GOLD / f"{name}.png")
-        manifest["golden"].append(
-            dict(
-                name=name,
-                source=source or golden_src,
-                out=f"{name}.png",
-                ow=ow,
-                oh=oh,
-                zoom=zoom,
-                tx=round(tx, 6),
-                ty=round(ty, 6),
-                expand=expand,
-                tone=tone,
-                gray=gray,
-                lo=lo,
-                hi=hi,
-            )
-        )
-        print(name, "lo/hi", lo, hi, "->", out.size, out.mode)
-
-    case("g1_card_portrait_gray", "card.png", 758, 1024, 1.0, 0.0, 0.0, 40, True, True)
-    case(
-        "g2_card_landscape_color",
-        "card.png",
-        1072,
-        1448,
-        1.5,
-        -37.5,
-        21.25,
-        100,
-        False,
-        False,
-    )
-    case("g3_photo_portrait_plain", "photo.png", 1440, 1920, 1.0, 0.0, 0.0, 0, False, True)
-    case(
-        "g4_alpha_portrait_gray",
-        "alpha_flat.png",
-        758,
-        1024,
-        1.0,
-        0.0,
-        0.0,
-        40,
-        True,
-        True,
-        source="alpha.png",
-    )
-
-    (GOLD / "manifest.json").write_text(
-        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-    )
-    print("golden cases:", len(manifest["golden"]))
     print("fixtures at", IMG)
 
     return 0

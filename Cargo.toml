@@ -34,3 +34,35 @@ codegen-units = 1
 # Keep unwinding (no panic = "abort") so a single failed image never takes
 # down the batch.
 strip = "symbols"
+
+# N09: `--selftest` (and golden tests) run the real render/encode chain in
+# debug builds too; optimize only the heavy image crates there so it stays
+# quick without changing the default dev profile for our own crates.
+[profile.dev.package.fast_image_resize]
+opt-level = 3
+
+[profile.dev.package.image]
+opt-level = 2
+
+[profile.dev.package.png]
+opt-level = 2
+
+[profile.dev.package.jpeg-encoder]
+opt-level = 2
+
+[profile.dev.package.rayon]
+opt-level = 2
+
+# Keep our own pixel loops (luma/LUT/PSNR/checks) quick in debug selftest and
+# tests too; these overrides only affect build speed of incremental rebuilds.
+[profile.dev.package.esm-core]
+opt-level = 2
+
+[profile.dev.package.esm-gui]
+opt-level = 2
+
+[profile.test.package.esm-core]
+opt-level = 2
+
+[profile.test.package.esm-gui]
+opt-level = 2

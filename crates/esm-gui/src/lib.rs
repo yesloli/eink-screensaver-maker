@@ -4,10 +4,13 @@
 //! - N02: Liquid-Glass design system ported from `MangaResizeRust`
 //!   ([`theme`], [`fonts`], [`widgets`]) plus the `--gallery` showcase
 //!   ([`gallery`]). The full app shell starts in N11.
+//! - N09: headless `--selftest` covering render/encode/catalog/icon
+//!   ([`selftest`]).
 
 pub mod app;
 pub mod fonts;
 pub mod gallery;
+pub mod selftest;
 pub mod theme;
 pub mod widgets;
 
