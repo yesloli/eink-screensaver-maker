@@ -25,6 +25,8 @@ USAGE:
     esm-gui --gallery              打开 N02 设计画廊（主题 / 字体 / 控件陈列）
     esm-gui --selftest [报告文件]  无窗口自检（渲染链 / 编码回读 / 机型库 / 图标资源），
                                    报告默认写 selftest.txt，退出码 0 通过 / 1 失败
+    esm-gui --render-cases <spec.json>
+                                   无窗口批量渲染（QA，供 tools/quality_compare.py）
     esm-gui --version              打印名称与版本
     esm-gui -h | --help            打印本帮助
 ";
@@ -56,6 +58,7 @@ fn main() -> ExitCode {
                 .unwrap_or_else(|| DEFAULT_SELFTEST_REPORT.to_owned());
             run_selftest(&out)
         }
+        Some("--render-cases") if args.len() == 2 => esm_gui::qa::run_render_cases(&args[1]),
         Some(other) => {
             eprintln!("未知参数：{other}");
             eprint!("{HELP}");

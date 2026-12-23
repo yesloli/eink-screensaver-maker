@@ -6,10 +6,12 @@
 //!   ([`gallery`]). The full app shell starts in N11.
 //! - N09: headless `--selftest` covering render/encode/catalog/icon
 //!   ([`selftest`]).
+//! - N10: QA headless batch renderer for quality comparison ([`qa`]).
 
 pub mod app;
 pub mod fonts;
 pub mod gallery;
+pub mod qa;
 pub mod selftest;
 pub mod theme;
 pub mod widgets;

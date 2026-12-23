@@ -1026,6 +1026,9 @@ dependencies = [
  "esm-core",
  "image",
  "raw-window-handle",
+ "rayon",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

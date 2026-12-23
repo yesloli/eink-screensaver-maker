@@ -1,0 +1,74 @@
+{
+  "samples": [
+    {
+      "file": "01_photo_wallpaper.jpg",
+      "class": "photo",
+      "note": "natural photo-like wallpaper, vertical"
+    },
+    {
+      "file": "02_text_screenshot.png",
+      "class": "text",
+      "note": "hard-edge UI / Chinese+Latin text screenshot"
+    },
+    {
+      "file": "03_gradient_sky.jpg",
+      "class": "gradient",
+      "note": "smooth gradient sky"
+    },
+    {
+      "file": "04_manga_dots.png",
+      "class": "texture",
+      "note": "halftone dots + thin 1px lines"
+    },
+    {
+      "file": "05_noise.png",
+      "class": "noise",
+      "note": "high-frequency RGB noise"
+    },
+    {
+      "file": "06_lowcontrast_fog.png",
+      "class": "lowcontrast",
+      "note": "low-contrast fog band"
+    },
+    {
+      "file": "07_alpha_rgba.png",
+      "class": "alpha",
+      "note": "RGBA transparent background (white composited)"
+    },
+    {
+      "file": "08_orient1.jpg",
+      "class": "orient",
+      "note": "phone JPEG with EXIF Orientation=1"
+    },
+    {
+      "file": "09_orient3.jpg",
+      "class": "orient",
+      "note": "phone JPEG with EXIF Orientation=3"
+    },
+    {
+      "file": "10_orient6.jpg",
+      "class": "orient",
+      "note": "phone JPEG with EXIF Orientation=6"
+    },
+    {
+      "file": "11_orient8.jpg",
+      "class": "orient",
+      "note": "phone JPEG with EXIF Orientation=8"
+    },
+    {
+      "file": "12_square.jpg",
+      "class": "square",
+      "note": "1:1 photo-like"
+    },
+    {
+      "file": "13_wide_banner.jpg",
+      "class": "wide",
+      "note": "ultrawide 3000x600 (>2600 long side)"
+    },
+    {
+      "file": "14_tall_strip.jpg",
+      "class": "tall",
+      "note": "ultra-tall 600x3600 (>2600 long side)"
+    }
+  ]
+}

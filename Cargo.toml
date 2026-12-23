@@ -53,6 +53,54 @@ opt-level = 2
 [profile.dev.package.rayon]
 opt-level = 2
 
+[profile.dev.package.zune-jpeg]
+opt-level = 3
+
+[profile.dev.package.zune-core]
+opt-level = 3
+
+[profile.dev.package.tiff]
+opt-level = 2
+
+[profile.dev.package.gif]
+opt-level = 2
+
+[profile.dev.package.image-webp]
+opt-level = 2
+
+[profile.dev.package.moxcms]
+opt-level = 2
+
+[profile.dev.package.weezl]
+opt-level = 2
+
+[profile.dev.package.color_quant]
+opt-level = 2
+
+[profile.test.package.zune-jpeg]
+opt-level = 3
+
+[profile.test.package.zune-core]
+opt-level = 3
+
+[profile.test.package.tiff]
+opt-level = 2
+
+[profile.test.package.gif]
+opt-level = 2
+
+[profile.test.package.image-webp]
+opt-level = 2
+
+[profile.test.package.moxcms]
+opt-level = 2
+
+[profile.test.package.weezl]
+opt-level = 2
+
+[profile.test.package.color_quant]
+opt-level = 2
+
 # Keep our own pixel loops (luma/LUT/PSNR/checks) quick in debug selftest and
 # tests too; these overrides only affect build speed of incremental rebuilds.
 [profile.dev.package.esm-core]

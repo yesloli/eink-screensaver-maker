@@ -1,0 +1,108 @@
+{
+  "generated_at": "2026-12-23 22:50:04",
+  "rust_exe": "D:\\#D盘workbuddy\\EinkScreensaverMakerRust\\target\\debug\\esm-gui.exe",
+  "purpose": "N10 未达标项归因探针（点阵滤波对照 / 宽带单像素极值 / 异常耗时复测）",
+  "dots_plain": {
+    "sample": "04_manga_dots.png",
+    "target": "1440x1920",
+    "zoom": 1.0,
+    "lut": "none",
+    "rust_vs_pillow_lanczos": {
+      "psnr": 35.65,
+      "mae": 1.711,
+      "same16": 0.9081,
+      "max_abs": 46
+    },
+    "rust_vs_pillow_bicubic": {
+      "psnr": 31.39,
+      "mae": 4.035,
+      "same16": 0.7815,
+      "max_abs": 58
+    },
+    "pillow_lanczos_vs_bicubic": {
+      "psnr": 32.15,
+      "mae": 3.663,
+      "same16": 0.7988,
+      "max_abs": 47
+    },
+    "big_diff_pixels": 317296,
+    "big_diff_grad_mean": 146.6,
+    "all_grad_mean": 88.7
+  },
+  "wide_zoom15": {
+    "sample": "13_wide_banner.jpg",
+    "target": "1440x1920",
+    "comp": "zoom15",
+    "param": "default_gray_png",
+    "base_dims": [
+      2600,
+      520
+    ],
+    "base_lo": 27,
+    "base_hi": 195,
+    "rust_range": [
+      28,
+      184
+    ],
+    "py_range": [
+      26,
+      184
+    ],
+    "rust_vs_py": {
+      "psnr": 52.05,
+      "mae": 0.285,
+      "same16": 0.983,
+      "max_abs": 3
+    },
+    "rust_low_end": [
+      [
+        28,
+        2
+      ],
+      [
+        29,
+        2
+      ],
+      [
+        30,
+        2
+      ],
+      [
+        32,
+        1
+      ],
+      [
+        33,
+        4
+      ]
+    ],
+    "py_low_end": [
+      [
+        26,
+        1
+      ],
+      [
+        28,
+        1
+      ],
+      [
+        29,
+        2
+      ],
+      [
+        30,
+        2
+      ],
+      [
+        32,
+        2
+      ]
+    ]
+  },
+  "wide_color_jpg_py_retime_ms": {
+    "render_ms": 47.2,
+    "encode_ms": 20.8,
+    "total_ms": 68.0,
+    "jpeg_bytes": 683053
+  }
+}
