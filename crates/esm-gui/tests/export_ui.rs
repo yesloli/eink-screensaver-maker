@@ -293,3 +293,59 @@ fn batch_export_cancel_dialog_leaves_state_untouched() {
     assert!(app.modal.is_none());
     assert!(!app.items[0].done);
 }
+
+/// Flatten every painted text galley (including nested `Shape::Vec` children).
+fn painted_texts(out: &egui::FullOutput) -> Vec<String> {
+    fn push(shape: &egui::Shape, acc: &mut Vec<String>) {
+        match shape {
+            egui::Shape::Text(t) => acc.push(t.galley.text().to_owned()),
+            egui::Shape::Vec(v) => {
+                for s in v {
+                    push(s, acc);
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut acc = Vec::new();
+    for cs in &out.shapes {
+        push(&cs.shape, &mut acc);
+    }
+    acc
+}
+
+#[test]
+fn modal_paints_every_body_line() {
+    let (mut app, ctx) = new_app("modal_lines");
+    // 3-line notice (multi-line body used to be silently clipped away).
+    let lines: Vec<String> = vec![
+        "第一行：成功 2 张，失败 0 张。".to_owned(),
+        "第二行：输出目录 C:/tmp/out".to_owned(),
+        "第三行：失败明细".to_owned(),
+    ];
+    app.set_notice("导出完成", lines.clone());
+    let out = app.run_frame(&ctx, esm_gui::headless_input(W, H));
+    let texts = painted_texts(&out);
+    assert!(
+        texts.iter().any(|t| t == "导出完成"),
+        "title missing: {texts:?}"
+    );
+    for l in &lines {
+        assert!(
+            texts.iter().any(|t| t == l),
+            "modal body line not painted: {l:?} in {texts:?}"
+        );
+    }
+    assert!(
+        texts.iter().any(|t| t == "知道了"),
+        "OK label missing: {texts:?}"
+    );
+    // The single-line error notice is the case that previously painted no body.
+    app.set_notice("保存失败", vec!["card.png：磁盘已满".to_owned()]);
+    let out = app.run_frame(&ctx, esm_gui::headless_input(W, H));
+    let texts = painted_texts(&out);
+    assert!(
+        texts.iter().any(|t| t.contains("card.png：磁盘已满")),
+        "error line not painted: {texts:?}"
+    );
+}

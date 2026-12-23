@@ -1,8 +1,8 @@
 # N18 打包与隔离验收报告
 
-- 生成时间：2026-12-24 00:39:52（构建 454.2 s，rustc `rustc 1.100.1 (20ddd0171 2026-11-25)`）
+- 生成时间：2026-12-24 02:03:25（构建 110.8 s，rustc `rustc 1.100.1 (20ddd0171 2026-11-25)`）
 - 产物：`dist/eink-screensaver-maker-2.0.0-win64.exe`（**17,583,616 B**）
-- SHA256：`284ab602d3356b2bfad1be38bd97b987ccc6753717dd04e78afa20ecb97ebcb2`
+- SHA256：`0e83621228c67aa9651ace4dbe2d904def7ff789d7e13cc40848cbd609a27c30`
 - 构建命令：`cargo build --release -p esm-gui --bin esm-gui -j 2`；`RUSTFLAGS="-C target-feature=+crt-static --remap-path-prefix=D:\#D盘workbuddy\EinkScreensaverMakerRust=repo --remap-path-prefix=C:\Users\yeslo=user"`
 - 构建环境：`CARGO_BUILD_JOBS=2`、`-j 2`
 

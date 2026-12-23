@@ -1413,6 +1413,7 @@ impl EsmApp {
         let painter = ui.painter().clone();
         self.begin_frame(&ctx);
         self.tick_geometry(screen.size());
+        self.drive_entry_animations(&ctx);
         self.hits.clear();
         let hovered_files = ctx.input(|i| i.raw.hovered_files.clone());
         self.drag_hover_count = hovered_files.len();
@@ -1450,6 +1451,21 @@ impl EsmApp {
         if !hovered_files.is_empty() && self.export.is_none() {
             self.draw_drag_overlay(&ctx, &painter, &t, screen, &hovered_files);
         }
+    }
+
+    /// Feed every overlay entry animation on *every* frame, open or closed.
+    ///
+    /// `Context::animate_bool_with_time` snaps to the target the first time an
+    /// id is seen and only advances while it is called: if the overlay only
+    /// calls it while visible, the first open is instant and closing (which
+    /// stops the call) leaves the value at 1.0, so re-opening never animates.
+    /// Driving the ids here from the state flags keeps the stored values
+    /// tracking open/closed so the slide/fade actually plays.
+    fn drive_entry_animations(&self, ctx: &egui::Context) {
+        ctx.animate_bool_with_time(egui::Id::unique("esm.dd.pop"), self.dd_open, 0.14);
+        ctx.animate_bool_with_time(egui::Id::unique("esm.drawer"), self.drawer.is_some(), 0.16);
+        ctx.animate_bool_with_time(egui::Id::unique("esm.modal"), self.modal.is_some(), 0.16);
+        ctx.animate_bool_with_time(egui::Id::unique("esm.toast"), self.toast.is_some(), 0.16);
     }
 
     /// Full-window hint shown while files are being dragged over the window.
@@ -3027,7 +3043,9 @@ impl EsmApp {
             }
             out
         };
-        let h = (92.0 + lines.len() as f32 * 20.0).min(screen.height() - 120.0);
+        // Title band (≈62 px) + one 20 px row per wrapped line + 10 px gap +
+        // the 34 px OK button + 22 px bottom padding, with a little slack.
+        let h = (134.0 + lines.len() as f32 * 20.0).min(screen.height() - 120.0);
         let rect = Rect::from_center_size(screen.center(), Vec2::new(w, h))
             .scale_from_center(0.985 + 0.015 * appear);
         painter.add(t.shadow.as_shape(rect, CornerRadius::same(18)));
@@ -3047,7 +3065,11 @@ impl EsmApp {
         );
         let clip = painter.with_clip_rect(rect.shrink(10.0));
         let mut y = rect.min.y + 62.0;
-        let max_lines = ((rect.max.y - 76.0 - y) / 20.0).max(0.0) as usize;
+        // Rows must stay clear of the OK button (bottom 22 px pad + 34 px high
+        // + 10 px gap); this used to under-count by the whole button height and
+        // hid the body text entirely on short notices.
+        let content_bottom = rect.max.y - 22.0 - 34.0 - 10.0;
+        let max_lines = (((content_bottom - y) / 20.0) + 0.01).max(0.0) as usize;
         for line in lines.iter().take(max_lines) {
             clip.text(
                 Pos2::new(rect.min.x + 22.0, y),
