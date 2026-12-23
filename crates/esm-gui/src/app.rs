@@ -7,6 +7,7 @@
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::Instant;
 
 use eframe::egui::{
@@ -17,6 +18,8 @@ use eframe::egui::{
 use esm_core::catalog::{Catalog, Device};
 use esm_core::config::{self, Config, ORIENT_LANDSCAPE, ORIENT_PORTRAIT};
 use esm_core::config_store;
+use esm_core::encode::{save_rendered, suggested_output_name, OutputFormat};
+use esm_core::export::{export_batch, render_job, ExportJob, ExportOutcome, ExportProgress};
 use esm_core::render::{build_lut, render_from_rgb, RenderParams, RenderedImage};
 
 use crate::model::{self, GalleryItem, InsertOutcome};
@@ -93,6 +96,37 @@ pub struct PreviewTex {
     pub h: u32,
 }
 
+/// Callback for the single-file save dialog: suggested name → chosen path.
+pub type PickSaveFn = Box<dyn FnMut(&str) -> Option<PathBuf>>;
+
+/// Events sent from the export worker thread to the UI.
+pub enum ExportEvent {
+    Progress(ExportProgress),
+    Done(Vec<ExportOutcome>),
+}
+
+/// In-flight batch export state (snapshot of jobs; UI stays interactive).
+pub struct ExportState {
+    pub total: usize,
+    pub done: usize,
+    pub current: String,
+    pub started: Instant,
+    pub out_dir: PathBuf,
+    pub indices: Vec<usize>,
+    rx: Receiver<ExportEvent>,
+}
+
+/// Summary of the last finished batch export.
+#[derive(Debug, Clone)]
+pub struct ExportSummary {
+    pub total: usize,
+    pub ok: usize,
+    pub failed: usize,
+    pub out_dir: PathBuf,
+    pub errors: Vec<String>,
+    pub elapsed_ms: u128,
+}
+
 /// Callback types for injected file/folder pickers (tests replace `rfd`).
 pub type PickFilesFn = Box<dyn FnMut() -> Vec<PathBuf>>;
 pub type PickFolderFn = Box<dyn FnMut() -> Option<PathBuf>>;
@@ -156,6 +190,15 @@ pub struct EsmApp {
     /// Injected callbacks (None → use `rfd`).
     pub pick_files: Option<PickFilesFn>,
     pub pick_folder: Option<PickFolderFn>,
+    pub pick_save: Option<PickSaveFn>,
+    /// Active batch export (None = idle).
+    pub export: Option<ExportState>,
+    /// Summary of the last finished export.
+    pub last_export: Option<ExportSummary>,
+    /// Pending geometry write (debounced window size persistence, N16).
+    pub geom_dirty_since: Option<Instant>,
+    /// Last frame's screen size (physical/logical points) for geometry capture.
+    pub last_screen: (f32, f32),
 }
 
 impl Default for EsmApp {
@@ -212,6 +255,11 @@ impl EsmApp {
             thumb_tex: BTreeMap::new(),
             pick_files: None,
             pick_folder: None,
+            pick_save: None,
+            export: None,
+            last_export: None,
+            geom_dirty_since: None,
+            last_screen: (0.0, 0.0),
         }
     }
 
@@ -293,6 +341,10 @@ impl EsmApp {
     // ---------- input processing (before painting) ----------
 
     fn begin_frame(&mut self, ctx: &egui::Context) {
+        self.poll_export();
+        if self.export.is_some() {
+            ctx.request_repaint();
+        }
         if let Some(t) = &self.toast {
             if t.born.elapsed().as_secs_f32() > t.dur_s {
                 self.toast = None;
@@ -307,7 +359,7 @@ impl EsmApp {
     }
 
     fn handle_dropdown_outside(&mut self, ctx: &egui::Context) {
-        if !self.dd_open || !ctx.input(|i| i.pointer.any_pressed()) {
+        if self.export_blocked() || !self.dd_open || !ctx.input(|i| i.pointer.any_pressed()) {
             return;
         }
         let Some(pos) = ctx.input(|i| i.pointer.interact_pos()) else {
@@ -330,6 +382,9 @@ impl EsmApp {
     }
 
     fn handle_dropped_files(&mut self, ctx: &egui::Context) {
+        if self.export_blocked() {
+            return;
+        }
         let dropped = ctx.input(|i| i.raw.dropped_files.clone());
         if dropped.is_empty() {
             return;
@@ -406,7 +461,7 @@ impl EsmApp {
     }
 
     pub fn step_cur(&mut self, d: i64) {
-        if self.items.is_empty() {
+        if self.items.is_empty() || self.export_blocked() {
             return;
         }
         let n = self.items.len() as i64;
@@ -448,7 +503,12 @@ impl EsmApp {
             self.drag_last_out = None;
             return;
         }
-        if self.modal.is_some() || self.drawer.is_some() || self.dd_open || self.edit.is_some() {
+        if self.modal.is_some()
+            || self.drawer.is_some()
+            || self.dd_open
+            || self.edit.is_some()
+            || self.export_blocked()
+        {
             self.drag_last_out = None;
             return;
         }
@@ -484,10 +544,232 @@ impl EsmApp {
         }
     }
 
+    // ---------- export flow (N15) ----------
+
+    pub fn export_blocked(&self) -> bool {
+        self.export.is_some()
+    }
+
+    pub fn set_pick_save<F: FnMut(&str) -> Option<PathBuf> + 'static>(&mut self, f: F) {
+        self.pick_save = Some(Box::new(f));
+    }
+
+    /// Default directory for save / batch dialogs (old `_default_dir`).
+    pub fn default_save_dir(&self) -> PathBuf {
+        let od = self.config.out_dir.trim();
+        if !od.is_empty() {
+            let p = PathBuf::from(od);
+            if p.is_dir() {
+                return p;
+            }
+        }
+        if let Some(it) = self.cur_item() {
+            if let Some(parent) = it.path.parent() {
+                if parent.is_dir() {
+                    return parent.to_path_buf();
+                }
+            }
+        }
+        std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."))
+    }
+
+    /// Build an `ExportJob` for item `idx` (uses the live config).
+    pub fn make_job(&self, idx: usize, out_dir: &std::path::Path) -> ExportJob {
+        let (ow, oh) = self.out_size();
+        let it = &self.items[idx];
+        ExportJob {
+            source: it.path.clone(),
+            name: it.name.clone(),
+            out_dir: out_dir.to_path_buf(),
+            ow,
+            oh,
+            zoom: it.zoom,
+            tx: it.tx,
+            ty: it.ty,
+            expand: self.config.expand,
+            tone: self.config.tone,
+            gray: self.config.gray,
+        }
+    }
+
+    /// Drain progress / completion events from the export thread.
+    pub fn poll_export(&mut self) {
+        let Some(mut st) = self.export.take() else {
+            return;
+        };
+        let mut finished: Option<Vec<ExportOutcome>> = None;
+        loop {
+            match st.rx.try_recv() {
+                Ok(ExportEvent::Progress(p)) => {
+                    st.done = p.done.min(st.total);
+                    if let Some(&item_idx) = st.indices.get(p.index) {
+                        if let Some(it) = self.items.get(item_idx) {
+                            st.current = it.name.clone();
+                        }
+                    }
+                }
+                Ok(ExportEvent::Done(outcomes)) => {
+                    finished = Some(outcomes);
+                    break;
+                }
+                Err(TryRecvError::Empty) => break,
+                Err(TryRecvError::Disconnected) => {
+                    finished = Some(Vec::new());
+                    break;
+                }
+            }
+        }
+        let Some(outcomes) = finished else {
+            self.export = Some(st);
+            return;
+        };
+        let mut ok = 0usize;
+        let mut errors: Vec<String> = Vec::new();
+        for o in &outcomes {
+            if let Some(&item_idx) = st.indices.get(o.index) {
+                match &o.result {
+                    Ok(()) => {
+                        if let Some(it) = self.items.get_mut(item_idx) {
+                            it.done = true;
+                        }
+                        ok += 1;
+                    }
+                    Err(_) => {
+                        if let Some(line) = o.error_line() {
+                            errors.push(line);
+                        }
+                    }
+                }
+            }
+        }
+        let total = st.total.max(outcomes.len());
+        let failed = total.saturating_sub(ok);
+        let summary = ExportSummary {
+            total,
+            ok,
+            failed,
+            out_dir: st.out_dir.clone(),
+            errors: errors.clone(),
+            elapsed_ms: st.started.elapsed().as_millis(),
+        };
+        let mut lines = vec![
+            format!("成功 {ok} 张，失败 {failed} 张。"),
+            format!("输出目录：{}", summary.out_dir.display()),
+        ];
+        if !errors.is_empty() {
+            lines.push(String::new());
+            lines.push("失败明细：".to_owned());
+            for l in errors.iter().take(6) {
+                lines.push(l.clone());
+            }
+            if errors.len() > 6 {
+                lines.push(format!("……共 {} 项失败", errors.len()));
+            }
+        }
+        self.last_export = Some(summary);
+        self.export = None;
+        self.set_notice("导出完成", lines);
+    }
+
+    /// Start a batch export of every item into `out_dir` (worker thread).
+    pub fn start_batch_export(&mut self, out_dir: PathBuf) {
+        if self.export.is_some() || self.items.is_empty() {
+            return;
+        }
+        let fmt = OutputFormat::from_config(&self.config.fmt);
+        let indices: Vec<usize> = (0..self.items.len()).collect();
+        let jobs: Vec<ExportJob> = indices
+            .iter()
+            .map(|&i| self.make_job(i, &out_dir))
+            .collect();
+        let total = jobs.len();
+        let (tx, rx) = std::sync::mpsc::channel::<ExportEvent>();
+        let tx_worker = tx.clone();
+        let jobs_worker = jobs.clone();
+        let started = Instant::now();
+        let spawned = std::thread::Builder::new()
+            .name("esm-export-ui".to_owned())
+            .spawn(move || {
+                let outcomes = export_batch(&jobs_worker, fmt, move |p| {
+                    let _ = tx_worker.send(ExportEvent::Progress(p));
+                });
+                let _ = tx.send(ExportEvent::Done(outcomes));
+            });
+        if spawned.is_err() {
+            // Extremely unlikely: fall back to a synchronous batch and deliver
+            // the outcomes through a pre-filled channel on the next poll.
+            let outcomes = export_batch(&jobs, fmt, |_| {});
+            let (tx2, rx2) = std::sync::mpsc::channel();
+            let _ = tx2.send(ExportEvent::Done(outcomes));
+            self.export = Some(ExportState {
+                total,
+                done: 0,
+                current: String::new(),
+                started,
+                out_dir,
+                indices,
+                rx: rx2,
+            });
+            return;
+        }
+        self.export = Some(ExportState {
+            total,
+            done: 0,
+            current: String::new(),
+            started,
+            out_dir,
+            indices,
+            rx,
+        });
+        self.dd_open = false;
+        if matches!(
+            &self.edit,
+            Some(TextEditState {
+                target: EditTarget::DeviceSearch,
+                ..
+            })
+        ) {
+            self.edit = None;
+        }
+    }
+
+    // ---------- geometry persistence (N16) ----------
+
+    fn tick_geometry(&mut self, size: Vec2) {
+        if size.x < 100.0 || size.y < 100.0 {
+            return;
+        }
+        let w = size.x.round().max(1.0) as u32;
+        let h = size.y.round().max(1.0) as u32;
+        self.last_screen = (size.x, size.y);
+        let geo = esm_core::config::normalize_geometry(&format!("{w}x{h}"));
+        if geo != self.config.geometry {
+            self.config.geometry = geo;
+            self.geom_dirty_since = Some(Instant::now());
+        } else if let Some(t) = self.geom_dirty_since {
+            if t.elapsed().as_millis() >= 350 {
+                self.geom_dirty_since = None;
+                self.persist_config();
+            }
+        }
+    }
+
+    /// Flush pending geometry (called on exit / tests).
+    pub fn flush_pending_config(&mut self) {
+        if self.geom_dirty_since.take().is_some() {
+            self.persist_config();
+        }
+    }
+
     // ---------- canvas wheel zoom (N13) ----------
 
     fn handle_canvas_wheel(&mut self, ctx: &egui::Context) {
-        if self.modal.is_some() || self.drawer.is_some() || self.dd_open || self.edit.is_some() {
+        if self.modal.is_some()
+            || self.drawer.is_some()
+            || self.dd_open
+            || self.edit.is_some()
+            || self.export_blocked()
+        {
             return;
         }
         let dy = Self::wheel_dy(ctx);
@@ -529,6 +811,9 @@ impl EsmApp {
     /// Apply a custom size (validated 100–8000). Returns false and sets the
     /// inline warning when the text is invalid.
     pub fn apply_custom_size_text(&mut self, text: &str) -> bool {
+        if self.export_blocked() {
+            return false;
+        }
         match esm_core::catalog::parse_custom_size(text) {
             Some((w, h)) => {
                 let old = self.out_size();
@@ -720,6 +1005,9 @@ impl EsmApp {
     }
 
     pub fn on_add_files(&mut self) {
+        if self.export_blocked() {
+            return;
+        }
         let paths = match &mut self.pick_files {
             Some(f) => f(),
             None => rfd::FileDialog::new()
@@ -739,6 +1027,9 @@ impl EsmApp {
     }
 
     pub fn on_add_folder(&mut self) {
+        if self.export_blocked() {
+            return;
+        }
         let dir = match &mut self.pick_folder {
             Some(f) => f(),
             None => rfd::FileDialog::new().pick_folder(),
@@ -762,7 +1053,7 @@ impl EsmApp {
     }
 
     pub fn remove_cur(&mut self) {
-        if self.edit.is_some() || self.modal.is_some() {
+        if self.edit.is_some() || self.modal.is_some() || self.export_blocked() {
             return;
         }
         let Some(cur) = self.cur else { return };
@@ -785,6 +1076,9 @@ impl EsmApp {
     }
 
     fn handle_edit_events(&mut self, ctx: &egui::Context) {
+        if self.export_blocked() {
+            return;
+        }
         let Some(mut edit) = self.edit.clone() else {
             return;
         };
@@ -918,6 +1212,9 @@ impl EsmApp {
     }
 
     pub fn select_device(&mut self, brand: &str, model: &str) {
+        if self.export_blocked() {
+            return;
+        }
         let old = self.out_size();
         self.config.brand = brand.to_owned();
         self.config.model = self.catalog.canonical_model(brand, model);
@@ -950,7 +1247,7 @@ impl EsmApp {
     }
 
     pub fn set_orient(&mut self, orient: &str) {
-        if self.config.custom.is_some() {
+        if self.export_blocked() || self.config.custom.is_some() {
             return;
         }
         if orient != ORIENT_PORTRAIT && orient != ORIENT_LANDSCAPE {
@@ -966,6 +1263,9 @@ impl EsmApp {
     }
 
     pub fn on_pick_out_dir(&mut self) {
+        if self.export_blocked() {
+            return;
+        }
         let dir = match &mut self.pick_folder {
             Some(f) => f(),
             None => rfd::FileDialog::new().pick_folder(),
@@ -977,6 +1277,9 @@ impl EsmApp {
     }
 
     pub fn set_format(&mut self, fmt: &str) {
+        if self.export_blocked() {
+            return;
+        }
         let next = if fmt == config::FORMAT_JPG {
             config::FORMAT_JPG
         } else {
@@ -1091,6 +1394,7 @@ impl EsmApp {
         let screen = ui.max_rect();
         let painter = ui.painter().clone();
         self.begin_frame(&ctx);
+        self.tick_geometry(screen.size());
         self.hits.clear();
 
         let layout = self.compute_layout(screen);
@@ -1118,6 +1422,9 @@ impl EsmApp {
         }
         if self.modal.is_some() {
             self.draw_modal(ui, &painter, &t, screen);
+        }
+        if self.export.is_some() {
+            self.draw_export_overlay(ui, &painter, &t, screen);
         }
         self.draw_toast(&painter, &t, layout);
     }
@@ -1193,6 +1500,7 @@ impl EsmApp {
         );
 
         let has_items = !self.items.is_empty();
+        let busy = self.export_blocked();
         let export_rect = Rect::from_center_size(
             Pos2::new(theme_rect.min.x - 14.0 - 52.0, cy),
             Vec2::new(104.0, 34.0),
@@ -1221,7 +1529,7 @@ impl EsmApp {
                 id: "topbar.save_one",
                 label: "保存这张",
                 kind: PillKind::Ghost,
-                enabled: has_items,
+                enabled: has_items && !busy,
                 tooltip: Some(save_tip),
             },
         ) {
@@ -1237,7 +1545,7 @@ impl EsmApp {
                 id: "topbar.export_all",
                 label: "导出全部",
                 kind: PillKind::Primary,
-                enabled: has_items,
+                enabled: has_items && !busy,
                 tooltip: Some(export_tip),
             },
         ) {
@@ -1342,6 +1650,7 @@ impl EsmApp {
 
     fn draw_toolbar(&mut self, ui: &Ui, painter: &egui::Painter, t: &Tokens, rect: Rect) {
         let has_items = !self.items.is_empty();
+        let interactive = !self.export_blocked();
         let add_rect = Rect::from_min_size(rect.min, Vec2::new(104.0, 34.0));
         if widgets::pill_button(
             ui,
@@ -1353,7 +1662,7 @@ impl EsmApp {
                 id: "toolbar.add_files",
                 label: "＋ 添加图片",
                 kind: PillKind::Primary,
-                enabled: true,
+                enabled: interactive,
                 tooltip: Some("选择图片（Ctrl+O；也可以直接把图片拖进窗口）"),
             },
         ) {
@@ -1373,7 +1682,7 @@ impl EsmApp {
                 id: "toolbar.add_folder",
                 label: "添加文件夹",
                 kind: PillKind::Ghost,
-                enabled: true,
+                enabled: interactive,
                 tooltip: Some("把文件夹这一层的图片全部加入"),
             },
         ) {
@@ -1393,7 +1702,7 @@ impl EsmApp {
                 id: "toolbar.remove",
                 label: "移除这张",
                 kind: PillKind::Quiet,
-                enabled: has_items,
+                enabled: has_items && interactive,
                 tooltip: Some("从列表移除当前图片（Delete）"),
             },
         ) {
@@ -1874,6 +2183,7 @@ impl EsmApp {
     fn draw_card_crop(&mut self, ui: &Ui, painter: &egui::Painter, t: &Tokens, rect: Rect) {
         let inner = Self::card_frame(painter, t, rect, "构图", Icon::CircleTarget);
         let has_item = self.cur.is_some();
+        let interactive = !self.export_blocked();
         let (ow, oh) = self.out_size();
         let zoom_pct = self
             .cur_item()
@@ -1903,7 +2213,7 @@ impl EsmApp {
             zoom_pct,
             100,
             500,
-            has_item,
+            has_item && interactive,
             Some("缩放 100%–500%（滚轮以指针为中心缩放）"),
         ) {
             let z = (v as f64 / 100.0).clamp(1.0, 5.0);
@@ -1943,7 +2253,7 @@ impl EsmApp {
                 id: "crop.fit",
                 label: "铺满",
                 kind: PillKind::Ghost,
-                enabled: has_item,
+                enabled: has_item && interactive,
                 tooltip: Some("缩放回到 100%，并在框内居中"),
             },
         ) {
@@ -1961,7 +2271,7 @@ impl EsmApp {
                 id: "crop.reset",
                 label: "重置",
                 kind: PillKind::Ghost,
-                enabled: has_item,
+                enabled: has_item && interactive,
                 tooltip: Some("清掉已导出标记并恢复铺满居中"),
             },
         ) {
@@ -1980,7 +2290,7 @@ impl EsmApp {
                 id: "crop.apply_all",
                 label: "构图套用全部",
                 kind: PillKind::Quiet,
-                enabled: has_item && self.items.len() >= 2,
+                enabled: has_item && self.items.len() >= 2 && interactive,
                 tooltip: Some("把当前这张的缩放与构图中心复制给其余全部图片"),
             },
         ) {
@@ -1989,6 +2299,9 @@ impl EsmApp {
     }
 
     pub fn apply_composition_to_all(&mut self) {
+        if self.export_blocked() || self.edit.is_some() || self.modal.is_some() {
+            return;
+        }
         let Some(cur) = self.cur else { return };
         if self.items.len() < 2 {
             return;
@@ -2691,17 +3004,157 @@ impl EsmApp {
     // ---------- export placeholders (N15 wires the real flow) ----------
 
     pub fn on_save_one(&mut self) {
-        if self.items.is_empty() {
+        if self.export_blocked() || self.edit.is_some() {
             return;
         }
-        self.show_toast("导出流程将在 N15 接入", Tone::Info);
+        let Some(cur) = self.cur else {
+            self.show_toast("先载入一张图片", Tone::Info);
+            return;
+        };
+        let (ow, oh) = self.out_size();
+        let fmt = OutputFormat::from_config(&self.config.fmt);
+        let suggested = suggested_output_name(&self.items[cur].name, ow, oh, fmt);
+        let default_dir = self.default_save_dir();
+        let chosen = match &mut self.pick_save {
+            Some(f) => f(&suggested),
+            None => {
+                let label = if fmt == OutputFormat::Jpeg {
+                    "JPEG 图片"
+                } else {
+                    "PNG 图片"
+                };
+                rfd::FileDialog::new()
+                    .set_title("保存屏保")
+                    .set_directory(&default_dir)
+                    .set_file_name(&suggested)
+                    .add_filter(label, &[fmt.ext()])
+                    .save_file()
+            }
+        };
+        let Some(path) = chosen else { return };
+        if path.as_os_str().is_empty() {
+            return;
+        }
+        let out_dir = path
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .map(std::path::Path::to_path_buf)
+            .unwrap_or_else(|| default_dir.clone());
+        let job = self.make_job(cur, &out_dir);
+        let saved = render_job(&job)
+            .and_then(|img| save_rendered(&img, fmt, &path).map_err(|e| e.to_string()));
+        match saved {
+            Ok(()) => {
+                self.items[cur].done = true;
+                let file_name = path
+                    .file_name()
+                    .map(|s| s.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| path.display().to_string());
+                self.show_toast(format!("已保存 {ow}×{oh} · {file_name}"), Tone::Success);
+                self.step_cur(1);
+            }
+            Err(err) => {
+                let name = self.items[cur].name.clone();
+                self.set_notice("保存失败", vec![format!("{name}：{err}")]);
+            }
+        }
+    }
+    pub fn on_export_all(&mut self) {
+        if self.export_blocked() || self.edit.is_some() {
+            return;
+        }
+        if self.items.is_empty() {
+            self.show_toast("还没有图片", Tone::Info);
+            return;
+        }
+        let initial = self.default_save_dir();
+        let dir = match &mut self.pick_folder {
+            Some(f) => f(),
+            None => rfd::FileDialog::new()
+                .set_title("选择输出目录")
+                .set_directory(&initial)
+                .pick_folder(),
+        };
+        let Some(dir) = dir else { return };
+        if dir.as_os_str().is_empty() {
+            return;
+        }
+        let out_str = dir.to_string_lossy().into_owned();
+        if self.config.out_dir != out_str {
+            self.config.out_dir = out_str;
+            self.persist_config();
+        }
+        self.start_batch_export(dir);
     }
 
-    pub fn on_export_all(&mut self) {
-        if self.items.is_empty() {
-            return;
+    fn draw_export_overlay(&self, _ui: &Ui, painter: &egui::Painter, t: &Tokens, screen: Rect) {
+        let Some(st) = &self.export else { return };
+        let ctx = painter.ctx();
+        painter.rect_filled(screen, CornerRadius::ZERO, Color32::from_black_alpha(120));
+        let w = 430.0_f32.min(screen.width() - 60.0);
+        let rect = Rect::from_center_size(screen.center(), Vec2::new(w, 148.0));
+        painter.add(t.shadow.as_shape(rect, CornerRadius::same(18)));
+        painter.rect_filled(rect, CornerRadius::same(18), t.glass_strong);
+        painter.rect_stroke(
+            rect,
+            CornerRadius::same(18),
+            Stroke::new(1.0, t.glass_stroke),
+            StrokeKind::Inside,
+        );
+        painter.text(
+            Pos2::new(rect.min.x + 22.0, rect.min.y + 30.0),
+            Align2::LEFT_CENTER,
+            "正在导出…",
+            widgets::bold(16.0),
+            t.text_primary,
+        );
+        let total = st.total.max(1);
+        let frac = (st.done as f32 / total as f32).clamp(0.0, 1.0);
+        let count_text = format!("{} / {}", st.done, st.total);
+        painter.text(
+            Pos2::new(rect.max.x - 22.0, rect.min.y + 30.0),
+            Align2::RIGHT_CENTER,
+            count_text,
+            widgets::bold(14.0),
+            t.accent,
+        );
+        // Progress track + accent fill.
+        let track = Rect::from_min_size(
+            Pos2::new(rect.min.x + 22.0, rect.min.y + 52.0),
+            Vec2::new(rect.width() - 44.0, 8.0),
+        );
+        painter.rect_filled(track, CornerRadius::same(255), t.track);
+        let fill_w = (track.width() * frac).max(if st.done > 0 { 8.0 } else { 0.0 });
+        if fill_w > 0.0 {
+            painter.rect_filled(
+                Rect::from_min_size(
+                    track.min,
+                    Vec2::new(fill_w.min(track.width()), track.height()),
+                ),
+                CornerRadius::same(255),
+                t.accent,
+            );
         }
-        self.show_toast("导出流程将在 N15 接入", Tone::Info);
+        let cur_name = if st.current.is_empty() {
+            "准备中…".to_owned()
+        } else {
+            st.current.clone()
+        };
+        painter.text(
+            Pos2::new(rect.min.x + 22.0, rect.min.y + 82.0),
+            Align2::LEFT_CENTER,
+            widgets::fit_text(ctx, &cur_name, 12.5, rect.width() - 44.0),
+            widgets::font(12.5),
+            t.text_primary,
+        );
+        painter.text(
+            Pos2::new(rect.min.x + 22.0, rect.min.y + 110.0),
+            Align2::LEFT_CENTER,
+            "固定 2 线程导出 · 完成或失败都会逐张报告，请稍候",
+            widgets::font(11.0),
+            t.text_muted,
+        );
+        let _ = t;
     }
 }
 
