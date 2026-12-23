@@ -305,24 +305,10 @@ impl EsmApp {
         if dropped.is_empty() {
             return;
         }
-        let mut paths: Vec<PathBuf> = Vec::new();
-        for f in dropped {
-            let p = f.path().to_path_buf();
-            if p.is_dir() {
-                if let Ok(entries) = std::fs::read_dir(&p) {
-                    let mut files: Vec<PathBuf> = entries
-                        .filter_map(|e| e.ok().map(|e| e.path()))
-                        .filter(|q| q.is_file())
-                        .collect();
-                    files.sort();
-                    paths.extend(files);
-                }
-            } else {
-                paths.push(p);
-            }
-        }
-        if !paths.is_empty() {
-            self.add_paths(&paths);
+        let paths: Vec<PathBuf> = dropped.iter().map(|f| f.path().to_path_buf()).collect();
+        let files = Self::expand_dirs(&paths);
+        if !files.is_empty() {
+            self.add_paths(&files);
         }
     }
 
@@ -517,6 +503,36 @@ impl EsmApp {
             self.show_toast(msg, Tone::Success);
         }
         outcome
+    }
+
+    /// Expand CLI / dropped inputs: directories contribute their immediate
+    /// image files (one level, sorted), files pass through unchanged.
+    pub fn expand_dirs(paths: &[PathBuf]) -> Vec<PathBuf> {
+        let mut out = Vec::new();
+        for p in paths {
+            if p.is_dir() {
+                if let Ok(entries) = std::fs::read_dir(p) {
+                    let mut files: Vec<PathBuf> = entries
+                        .filter_map(|e| e.ok().map(|e| e.path()))
+                        .filter(|q| q.is_file())
+                        .collect();
+                    files.sort();
+                    out.extend(files);
+                }
+            } else {
+                out.push(p.clone());
+            }
+        }
+        out
+    }
+
+    /// Startup positional arguments (files and/or folders).
+    pub fn open_startup_paths(&mut self, paths: &[PathBuf]) -> InsertOutcome {
+        let expanded = Self::expand_dirs(paths);
+        if expanded.is_empty() {
+            return InsertOutcome::default();
+        }
+        self.add_paths(&expanded)
     }
 
     pub fn on_add_files(&mut self) {

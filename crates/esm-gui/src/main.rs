@@ -34,7 +34,7 @@ USAGE:
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
-        None => run_app(),
+        None => run_app(Vec::new()),
         Some("--version") if args.len() == 1 => {
             write_stdout(&format!(
                 "esm-gui {}（{}）",
@@ -59,7 +59,21 @@ fn main() -> ExitCode {
             run_selftest(&out)
         }
         Some("--render-cases") if args.len() == 2 => esm_gui::qa::run_render_cases(&args[1]),
+        Some("-h" | "--help") => {
+            write_stdout(HELP);
+            ExitCode::SUCCESS
+        }
+        Some(other) if !other.starts_with('-') => {
+            // Positional paths: `esm-gui a.png b.jpg folder` (also drag onto exe).
+            let paths: Vec<std::path::PathBuf> = args
+                .iter()
+                .filter(|a| !a.starts_with('-'))
+                .map(std::path::PathBuf::from)
+                .collect();
+            run_app(paths)
+        }
         Some(other) => {
+            let _ = other;
             eprintln!("未知参数：{other}");
             eprint!("{HELP}");
             ExitCode::from(2)
@@ -99,7 +113,7 @@ fn base_viewport(title: &str) -> eframe::egui::ViewportBuilder {
         .with_app_id("esm-gui")
 }
 
-fn run_app() -> ExitCode {
+fn run_app(paths: Vec<std::path::PathBuf>) -> ExitCode {
     let options = eframe::NativeOptions {
         viewport: base_viewport(esm_core::APP_NAME),
         ..Default::default()
@@ -107,7 +121,13 @@ fn run_app() -> ExitCode {
     finish(eframe::run_native(
         "esm-gui",
         options,
-        Box::new(|cc| Ok(Box::new(EsmApp::new(cc)))),
+        Box::new(move |cc| {
+            let mut app = EsmApp::new(cc);
+            if !paths.is_empty() {
+                app.open_startup_paths(&paths);
+            }
+            Ok(Box::new(app))
+        }),
     ))
 }
 
