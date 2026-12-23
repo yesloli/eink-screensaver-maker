@@ -50,17 +50,19 @@ jobs:
 
       # 发布动作处理非 ASCII 附件名时会丢掉原名（实测中文名变成 default.exe），
       # 所以另存一份纯 ASCII 命名的副本专供 Release，附带 SHA256SUMS.txt。
+      # 注意：本步骤 shell 是 Windows PowerShell 5.1，按系统 ANSI 读脚本，
+      # run 块内必须保持纯 ASCII（中文注释 / 字符串会破坏解析）。
       - name: Stage release assets (ASCII names)
         if: startsWith(github.ref, 'refs/tags/v')
         shell: powershell
         run: |
           $tag = "${{ github.ref_name }}"
           $src = Get-ChildItem dist -Filter "eink-screensaver-maker-*-win64.exe" | Select-Object -First 1
-          if (-not $src) { throw "未找到打包产物" }
+          if (-not $src) { throw "package artifact not found in dist" }
           New-Item -ItemType Directory -Force out | Out-Null
           $dst = "out/eink-screensaver-maker-$tag-windows-x64.exe"
           Copy-Item $src.FullName $dst
-          # SHA256SUMS 按实际发布的 ASCII 附件名重新生成（dist 里那份对应的是本地短名）
+          # SHA256SUMS is regenerated for the ASCII release asset name (dist copy uses the local short name)
           $leaf = Split-Path $dst -Leaf
           $hash = (Get-FileHash -Algorithm SHA256 $dst).Hash.ToLower()
           "$hash  $leaf" | Set-Content -Encoding ascii "out/SHA256SUMS.txt"
