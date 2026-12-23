@@ -58,8 +58,12 @@ jobs:
           $src = Get-ChildItem dist -Filter "eink-screensaver-maker-*-win64.exe" | Select-Object -First 1
           if (-not $src) { throw "未找到打包产物" }
           New-Item -ItemType Directory -Force out | Out-Null
-          Copy-Item $src.FullName "out/eink-screensaver-maker-$tag-windows-x64.exe"
-          Copy-Item dist/SHA256SUMS.txt "out/SHA256SUMS.txt"
+          $dst = "out/eink-screensaver-maker-$tag-windows-x64.exe"
+          Copy-Item $src.FullName $dst
+          # SHA256SUMS 按实际发布的 ASCII 附件名重新生成（dist 里那份对应的是本地短名）
+          $leaf = Split-Path $dst -Leaf
+          $hash = (Get-FileHash -Algorithm SHA256 $dst).Hash.ToLower()
+          "$hash  $leaf" | Set-Content -Encoding ascii "out/SHA256SUMS.txt"
           Get-ChildItem out | ForEach-Object { "{0}  {1:N1} MB" -f $_.Name, ($_.Length / 1MB) }
 
       - name: Release
